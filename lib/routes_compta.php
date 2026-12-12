@@ -1014,6 +1014,7 @@ function route_compta_ecritures(): void
         'pieceFiltre'        => $pieceFiltre,
         'piecesOk'           => $piecesOk,
         'piecesLibres'       => $piecesOk && peut_ecrire('pieces') ? pieces_libres() : [],
+        'fichesLibres'       => $piecesOk && peut_ecrire('pieces') && module_accessible('salaires') && peut_ecrire('salaires') ? fiches_libres() : [],
         'ecritures'          => $ecritures,
         'ventilationsParEcr' => $ventilationsParEcr,
         'feuilles'           => $feuilles,

@@ -1814,6 +1814,61 @@ function route_fiche_paiement(): void
     redirect('fiches');
 }
 
+// Les fiches qu'une écriture peut encore recevoir comme justificatif : celles
+// qu'aucune écriture ne paie. Elles rejoignent les pièces libres dans le menu
+// du trombone de ?p=compta_ecritures, avec leur montant signé comme celui du
+// débit attendu (−net) pour que le script les classe parmi elles.
+function fiches_libres(int $max = 200): array
+{
+    $stmt = db()->prepare(
+        'SELECT f.id, f.annee, f.mois, f.salaire_net, f.date_paiement, pe.prenom, pe.nom
+           FROM fiches f JOIN employes e ON e.id = f.employe_id LEFT JOIN personnes pe ON pe.id = e.personne_id
+          WHERE f.ecriture_id IS NULL
+            AND NOT EXISTS (SELECT 1 FROM ecritures x WHERE x.fiche_id = f.id)
+          ORDER BY f.annee DESC, f.mois DESC, pe.nom LIMIT ?'
+    );
+    $stmt->bindValue(1, $max, PDO::PARAM_INT);
+    $stmt->execute();
+    return $stmt->fetchAll();
+}
+
+// Rattache une fiche libre à un débit libre (sans fiche ni facture), dans les
+// deux sens comme route_fiche_paiement(). Une fiche sans date de paiement
+// prend celle de l'écriture : l'écriture prouve le versement, même règle que
+// piece_rapprocher(). Rend false si l'une des deux n'est plus libre.
+function fiche_rapprocher(int $ficheId, int $ecritureId): bool
+{
+    $f = db()->prepare('SELECT 1 FROM fiches WHERE id = ? AND ecriture_id IS NULL');
+    $f->execute([$ficheId]);
+    $e = db()->prepare('SELECT date_op FROM ecritures WHERE id = ? AND montant < 0 AND fiche_id IS NULL AND facture_id IS NULL');
+    $e->execute([$ecritureId]);
+    $dateOp = $e->fetchColumn();
+    if (!$f->fetchColumn() || $dateOp === false) {
+        return false;
+    }
+    db()->beginTransaction();
+    db()->prepare("UPDATE fiches SET ecriture_id = ?,
+                          date_paiement = CASE WHEN COALESCE(date_paiement, '') = '' THEN ? ELSE date_paiement END
+                    WHERE id = ?")->execute([$ecritureId, (string) $dateOp, $ficheId]);
+    db()->prepare('UPDATE ecritures SET fiche_id = ? WHERE id = ?')->execute([$ficheId, $ecritureId]);
+    db()->commit();
+    return true;
+}
+
+// Le geste du trombone de ?p=compta_ecritures pour une fiche. Déclarée sous
+// « salaires » ; elle touche une écriture et exige donc AUSSI la comptabilité,
+// comme route_piece_rapprocher().
+function route_fiche_rapprocher(): void
+{
+    require_login();
+    check_csrf();
+    if (!module_accessible('compta')) {
+        redirect('fiches');
+    }
+    fiche_rapprocher((int) ($_POST['fiche_id'] ?? 0), (int) ($_POST['ecriture_id'] ?? 0));
+    redirect('compta_ecritures');
+}
+
 function route_fiche_cout_employeur(): void
 {
     require_login();

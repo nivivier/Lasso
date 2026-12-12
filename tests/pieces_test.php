@@ -29,6 +29,7 @@ require_once __DIR__ . '/../lib/pieces.php';
 // bénéficiaires se lisent par les constantes de lib/personnes.php.
 require_once __DIR__ . '/../lib/personnes.php';
 require_once __DIR__ . '/../lib/routes_pieces.php';
+require_once __DIR__ . '/../lib/routes_salaires.php';
 
 
 require_once __DIR__ . '/_outils.php';
@@ -509,6 +510,33 @@ $pdo->exec("INSERT INTO pieces (id, libelle, montant) VALUES (41, 'En CHF', -100
 piece_rapprocher(41, 31);
 check('une pièce en CHF garde son montant', -1000.0, piece_charger(41)['montant']);
 $pdo->exec("DELETE FROM pieces");
+
+echo "\n17) Le trombone propose aussi les fiches de salaire\n";
+$pdo->exec("INSERT INTO personnes (id, prenom, nom) VALUES (990, 'Ada', 'Test')");
+$pdo->exec("INSERT INTO employes (id, personne_id) VALUES (990, 990)");
+$colsFiche = ['employe_id' => 990, 'annee' => 2026, 'mois' => 3];
+foreach ($pdo->query('PRAGMA table_info(fiches)') as $c) {
+    if ((int) $c['notnull'] === 1 && $c['dflt_value'] === null && !isset($colsFiche[$c['name']]) && $c['name'] !== 'id') {
+        $colsFiche[$c['name']] = str_contains(strtolower((string) $c['type']), 'text') ? '' : 0;
+    }
+}
+foreach ([91 => 3, 92 => 4] as $fid => $mois) {
+    $v = ['id' => $fid, 'mois' => $mois, 'salaire_net' => 1000] + $colsFiche;
+    $pdo->prepare('INSERT INTO fiches (' . implode(',', array_keys($v)) . ') VALUES (' . implode(',', array_fill(0, count($v), '?')) . ')')
+        ->execute(array_values($v));
+}
+$ecr(50, ['montant' => -1000.0, 'date_op' => '2026-03-25']);
+$ecr(51, ['montant' => 1000.0, 'date_op' => '2026-03-25']);
+$ids = fn () => array_map('intval', array_column(fiches_libres(), 'id'));
+check('fiches_libres() rend les fiches qu\'aucune écriture ne paie', [92, 91], $ids());
+check('un crédit ne reçoit pas de fiche', false, fiche_rapprocher(91, 51));
+check('un débit libre la reçoit', true, fiche_rapprocher(91, 50));
+check('…dans les deux sens', [50, 91], [(int) $pdo->query('SELECT ecriture_id FROM fiches WHERE id = 91')->fetchColumn(),
+                                       (int) $pdo->query('SELECT fiche_id FROM ecritures WHERE id = 50')->fetchColumn()]);
+check('…la fiche prend la date de l\'écriture', '2026-03-25', $pdo->query('SELECT date_paiement FROM fiches WHERE id = 91')->fetchColumn());
+check('…et quitte le menu', [92], $ids());
+check('une écriture déjà prise ne reçoit pas une 2e fiche', false, fiche_rapprocher(92, 50));
+check('l\'écriture compte comme justifiée', 'fiche', ecriture_piece_etat($pdo->query('SELECT * FROM ecritures WHERE id = 50')->fetch()));
 
 @unlink($tmp);
 foreach (['-wal', '-shm'] as $suf) { @unlink($tmp . $suf); }

@@ -180,3 +180,9 @@ a.piece-etat:focus-visible { color: var(--primary); outline: 2px solid var(--pri
 
 .piece-montant { white-space: nowrap; }
 .piece-chf { display: block; color: var(--muted); font-size: var(--fs-small); font-weight: 400; }
+
+/* Menu du trombone : toutes les pièces et fiches libres, les plus proches en tête. */
+.pieces-lier > .menu-deroulant-panneau { max-height: min(60vh, 420px); overflow-y: auto; overscroll-behavior: contain; }
+.pieces-lier form > button { flex-shrink: 0; }
+.pieces-lier-exact { display: flex; align-items: center; gap: var(--esp-2); padding: var(--esp-1) var(--esp-2); font-size: var(--fs-small); white-space: nowrap; flex-shrink: 0; position: sticky; top: calc(-1 * var(--esp-1)); background: var(--card); border-bottom: 1px solid var(--line); }
+.pieces-lier form > button[hidden] { display: none; }

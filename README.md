@@ -21,7 +21,7 @@ des **droits de lecture/écriture par utilisateur et par module** :
 | **Fiches de salaire** | employés, fiches mensuelles, certificats, taux |
 | **Comptabilité** | relevés PostFinance (CSV), plan comptable, lettrage, comptes annuels |
 | **Comptabilité analytique** | axes et ventilations (dépend de Comptabilité) |
-| **Pièces comptables** | factures reçues, tickets de carte photographiés, dépenses à rembourser, quittances émises ; en CHF ou en devise (EUR, USD, CAD, GBP) avec leur équivalent CHF ; rapprochement avec les écritures, archive annuelle (dépend de Comptabilité) |
+| **Pièces comptables** | factures reçues, tickets de carte photographiés, dépenses à rembourser, quittances émises ; en CHF ou en devise (EUR, USD, CAD, GBP) avec leur équivalent CHF ; rapprochement avec les écritures (pièces et fiches de salaire, depuis le trombone de la liste), archive annuelle (dépend de Comptabilité) |
 | **Facturation** | **QR-factures suisses** (PDF), relances (dépend du Carnet d'adresses) |
 | **Événements** | dates de concert ou de projet, déclarations SUISA, exports JSON/iCal (dépend du Carnet d'adresses) |
 | **Booking** | CRM des structures : contacts, tags, lieux (carte), campagnes, message individuel (dépend du Carnet d'adresses) |

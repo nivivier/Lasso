@@ -154,6 +154,7 @@ ajouter_routes_module($handlers, $routeModules, 'salaires', [
     'fiche_modifier'   => 'route_fiche_modifier',
     'fiches_recalculer' => 'route_fiches_recalculer',
     'fiche_paiement'   => 'route_fiche_paiement',
+    'fiche_rapprocher' => 'route_fiche_rapprocher',
     'fiche_cout_employeur'   => 'route_fiche_cout_employeur',
     'fiche_envoyer'  => 'route_fiche_envoyer',
     'certificat'       => 'route_certificat',

@@ -267,11 +267,17 @@ départage, et le sens vient du signe du montant d'origine.
 **Depuis une écriture** (colonne « Pièce » de ?p=compta_ecritures, écriture
 sans justificatif), deux déclencheurs : le **trombone** rattache une pièce déjà
 déposée et encore libre (`pieces_libres()` : sans écriture, pas réglée hors des
-comptes suivis), le **« + »** en crée une que le rattachement suit
+comptes suivis) ou une fiche de salaire qu'aucune écriture ne paie
+(`fiches_libres()`, montant −net, droit d'écriture sur les salaires requis),
+le **« + »** en crée une que le rattachement suit
 (`pieces_menu_nouvelle_html()` avec l'`ecriture_id`). Les deux menus sont rendus
 une fois par page dans un `<template>` ; pour le trombone, le script ne garde
-que les pièces du sens de l'écriture, les dix plus proches en montant puis en
-date, et chaque entrée poste sur `?p=piece_rapprocher`.
+que les entrées du sens de l'écriture, toutes, les plus proches en montant puis
+en date d'abord (le menu défile) ; la case « Somme exacte », cochée d'office,
+ne garde que celles au montant CHF de l'écriture, au centime près. Une pièce poste sur `?p=piece_rapprocher`, une
+fiche sur `?p=fiche_rapprocher` (`fiche_rapprocher()` : lien dans les deux sens,
+comme `?p=fiche_paiement`, et la date de paiement de l'écriture si la fiche n'en
+a pas).
 
 **À l'import d'un relevé : on propose, on ne pose pas** (§ 11). Les
 correspondances — montant au centime, signe cohérent, date dans une fenêtre

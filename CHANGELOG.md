@@ -9,6 +9,20 @@ puis sont promues sur le canal **stable** en figeant une version.
 
 ## [Non publié]
 
+## [3.4.4] — 2026-12-12
+
+### Ajouté
+- **Écritures : le trombone propose aussi les fiches de salaire** qu'aucune
+  écriture ne paie encore, mêlées aux pièces libres et classées de même (le
+  plus proche en montant net d'abord). En choisir une la lie à l'écriture,
+  comme depuis la fiche, et lui donne la date de paiement si elle n'en avait
+  pas.
+
+### Modifié
+- Le menu du trombone montre toutes les entrées du bon sens, et non plus les
+  dix premières : il défile. Une case **« Somme exacte »**, cochée d'office,
+  n'y laisse que celles au montant de l'écriture ; décochée, tout réapparaît.
+
 ## [3.4.3] — 2026-12-12
 
 ### Ajouté

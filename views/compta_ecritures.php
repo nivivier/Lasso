@@ -1,7 +1,7 @@
 <?php
 /** @var array $tri */ /** @var array $comptes */ /** @var array $compteId */ /** @var array $annee */ /** @var array $annees */
 /** @var array $categorieFilter */ /** @var array $axeFilter */ /** @var array $sensFiltre */ /** @var array $ecritures */
-/** @var array $pieceFiltre */ /** @var bool $piecesOk */ /** @var array $piecesLibres */
+/** @var array $pieceFiltre */ /** @var bool $piecesOk */ /** @var array $piecesLibres */ /** @var array $fichesLibres */
 /** @var array $ventilationsParEcr */ /** @var array $feuilles */ /** @var array $axes */
 /** @var ?string $rules */ /** @var bool $openNew */
 /** @var ?int $bulkCount */ /** @var bool $okAnnule */ /** @var string $recherche */ /** @var bool $modeClient */
@@ -107,8 +107,9 @@ $catSearchField = function (string $name, ?int $selected, string $placeholder, b
       // le script clone celui que désigne le déclencheur cliqué et y remplace
       // __ECRITURE__ par l'écriture visée (data-pieces-menu, assets/app.js).
       // « + » crée une pièce pour l'écriture ; le trombone en rattache une
-      // déjà déposée (pieces_libres()), chaque entrée postant sur
-      // ?p=piece_rapprocher — même geste que depuis la fiche de la pièce. ?>
+      // déjà déposée (pieces_libres()) ou une fiche de salaire qu'aucune
+      // écriture ne paie (fiches_libres()) — chaque entrée poste sur
+      // ?p=piece_rapprocher ou, par formaction, ?p=fiche_rapprocher. ?>
 <template id="tpl-pieces-ecriture">
     <?= pieces_menu_nouvelle_html(
         ['icone' => 'plus', 'libelle' => '', 'nu' => true,
@@ -117,11 +118,13 @@ $catSearchField = function (string $name, ?int $selected, string $placeholder, b
         ['depuis' => 'compta_ecritures', 'params' => ['ecriture_id' => '__ECRITURE__']]
     ) ?>
 </template>
-<?php if ($piecesLibres): ?>
+<?php $aRattacher = $piecesLibres || $fichesLibres; ?>
+<?php if ($aRattacher): ?>
 <template id="tpl-pieces-lier">
     <details class="menu-deroulant pieces-lier">
-        <summary class="row-edit-btn piece-lier-btn" title="Rattacher une pièce déjà déposée" aria-label="Rattacher une pièce déjà déposée"><?= icon('paperclip') ?></summary>
+        <summary class="row-edit-btn piece-lier-btn" title="Rattacher une pièce ou une fiche de salaire" aria-label="Rattacher une pièce ou une fiche de salaire"><?= icon('paperclip') ?></summary>
         <div class="menu-deroulant-panneau">
+            <label class="pieces-lier-exact"><input type="checkbox" checked> Somme exacte</label>
             <form method="post" action="?p=piece_rapprocher">
                 <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
                 <input type="hidden" name="retour" value="compta_ecritures">
@@ -136,8 +139,18 @@ $catSearchField = function (string $name, ?int $selected, string $placeholder, b
                     <?= icon(PIECE_TYPES[$pl['type']]['icone'] ?? 'file-text') ?><span><?= e((string) $pl['libelle']) ?> · <?= e($plMontant) ?></span>
                 </button>
                 <?php endforeach; ?>
+                <?php foreach ($fichesLibres as $fl):
+                    $flDate = (string) ($fl['date_paiement'] ?: date('Y-m-t', mktime(0, 0, 0, (int) $fl['mois'], 1, (int) $fl['annee'])));
+                    $flQui = trim($fl['prenom'] . ' ' . $fl['nom']); ?>
+                <button type="submit" name="fiche_id" value="<?= (int) $fl['id'] ?>" formaction="?p=fiche_rapprocher"
+                        data-montant="<?= e((string) -(float) $fl['salaire_net']) ?>" data-negatif="1" data-date="<?= e($flDate) ?>"
+                        title="Fiche de salaire — <?= e(mois_nom((int) $fl['mois']) . ' ' . (int) $fl['annee']) ?>">
+                    <?= icon('file-text') ?><span>Salaire <?= e($flQui) ?>, <?= e(mois_nom((int) $fl['mois']) . ' ' . (int) $fl['annee']) ?> · <?= e(chf((float) $fl['salaire_net'])) ?></span>
+                </button>
+                <?php endforeach; ?>
             </form>
-            <p class="pieces-lier-vide muted small" hidden>Aucune pièce libre de ce sens.</p>
+            <p class="pieces-lier-vide muted small" hidden>Rien à rattacher de ce sens.</p>
+            <p class="pieces-lier-vide-exact muted small" hidden>Aucune à la somme exacte.</p>
         </div>
     </details>
 </template>
@@ -591,11 +604,11 @@ $catSearchField = function (string $name, ?int $selected, string $placeholder, b
                               // trombone ouvre la liste des pièces et le « + » le
                               // formulaire en type « Autre », le seul dont le sens
                               // se choisit : la pièce se dépose quand même. ?>
-                        <?php if ($piecesLibres): ?>
+                        <?php if ($aRattacher): ?>
                         <a class="row-edit-btn piece-lier-btn" data-pieces-menu="tpl-pieces-lier" data-ecriture="<?= (int) $ecr['id'] ?>"
                            data-montant="<?= e((string) (float) $ecr['montant']) ?>" data-date="<?= e((string) $ecr['date_op']) ?>"
                            href="?p=pieces&amp;depuis=compta"
-                           title="Rattacher une pièce déjà déposée" aria-label="Rattacher une pièce déjà déposée"><?= icon('paperclip') ?></a>
+                           title="Rattacher une pièce ou une fiche de salaire" aria-label="Rattacher une pièce ou une fiche de salaire"><?= icon('paperclip') ?></a>
                         <?php endif; ?>
                         <a class="row-edit-btn piece-lier-btn" data-pieces-menu="tpl-pieces-ecriture" data-ecriture="<?= (int) $ecr['id'] ?>"
                            href="?p=piece_form&amp;type=autre&amp;depuis=compta_ecritures&amp;ecriture_id=<?= (int) $ecr['id'] ?>"

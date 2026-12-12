@@ -483,12 +483,20 @@ document.addEventListener('click', e => {
         };
         const gardes = choix
             .filter(b => (b.dataset.negatif === '1') === (montant < 0))
-            .sort((a, b) => (ecart(a) - ecart(b)) || (distance(a) - distance(b)))
-            .slice(0, 10);
+            .sort((a, b) => (ecart(a) - ecart(b)) || (distance(a) - distance(b)));
         choix.forEach(b => b.remove());
         const form = menu.querySelector('form');
         gardes.forEach(b => form.appendChild(b));
         menu.querySelector('.pieces-lier-vide').hidden = gardes.length > 0;
+        // « Somme exacte », cochée d'office : au centime près, le montant CHF.
+        const exacte = menu.querySelector('.pieces-lier-exact input');
+        const filtrer = () => {
+            let n = 0;
+            gardes.forEach(b => { b.hidden = exacte.checked && ecart(b) >= 0.005; n += b.hidden ? 0 : 1; });
+            menu.querySelector('.pieces-lier-vide-exact').hidden = !gardes.length || n > 0;
+        };
+        exacte?.addEventListener('change', filtrer);
+        if (exacte) { filtrer(); }
     }
     lien.replaceWith(menu);
     menu.open = true;
