@@ -689,12 +689,12 @@ $lienFiche = function (string $type, int $id): string {
         <p class="muted small">Une sauvegarde de la base est faite automatiquement avant l'écriture.</p>
     <?php endif; ?>
 </div>
+<?php endif; ?>
 
 <script nonce="<?= e(csp_nonce()) ?>">
-// Case « tout cocher » de chaque tableau de l'onglet Dev : ne coche/décoche
-// que les cases de SON PROPRE tableau (plusieurs tableaux indépendants sur
-// cette page, contrairement aux listes lieux/structures/événements qui n'en
-// ont qu'un seul) — un seul script générique plutôt qu'un bloc dupliqué par tableau.
+// Case « tout cocher » de chaque tableau : ne coche que les cases de SON
+// tableau (une section peut en avoir plusieurs). ⚠️ Hors de tout bloc de
+// section : rangé dans celui de la dernière, il ne marchait que sur elle.
 document.querySelectorAll('.check-all').forEach(function (toutCocher) {
     var table = toutCocher.closest('table');
     toutCocher.addEventListener('change', function () {
@@ -702,5 +702,3 @@ document.querySelectorAll('.check-all').forEach(function (toutCocher) {
     });
 });
 </script>
-<?php endif; ?>
-

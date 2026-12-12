@@ -34,6 +34,10 @@ puis sont promues sur le canal **stable** en figeant une version.
   n'apparaissent qu'au survol de leur cellule.
 
 ### Corrigé
+- **Incohérences : la case « tout cocher » ne faisait rien** dans toutes les
+  sections sauf « Lieux d'événements » (doublons exacts et potentiels,
+  annuaire, dates, régions, taxonomie) : son script n'était chargé qu'avec
+  cette dernière section.
 - **Base de démonstration** : les pièces de dépense y étaient enregistrées en
   positif, donc lues comme des recettes, et des quittances étaient rapprochées
   de débits. Les montants suivent désormais le sens de la pièce, et chaque
