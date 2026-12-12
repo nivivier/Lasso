@@ -9,6 +9,8 @@ puis sont promues sur le canal **stable** en figeant une version.
 
 ## [Non publié]
 
+## [3.4.3] — 2026-12-12
+
 ### Ajouté
 - **Pièces comptables en monnaie étrangère** : une pièce se saisit en CHF, EUR,
   USD, CAD ou GBP. Pour une devise, l'équivalent en CHF est facultatif (« à
