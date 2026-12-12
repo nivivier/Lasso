@@ -47,16 +47,17 @@ $anneeClose = $clotureAnnee !== null && $annee <= $clotureAnnee;
             <div class="head-actions">
                 <?php // Clôturer : l'exercice affiché, s'il est ouvert et terminé
                       // ou en cours. Rouvrir : seulement le DERNIER clos. Réservé
-                      // aux administrateurs (route_compta_exercice_cloturer()). ?>
+                      // aux administrateurs (route_compta_exercice_cloturer()).
+                      // Geste rare et lourd : derrière « … » (data-plus). ?>
                 <?php if (est_admin() && !$anneeClose): ?>
-                <form method="post" action="?p=compta_exercice_cloturer" class="d-inline"
+                <form method="post" action="?p=compta_exercice_cloturer" class="d-inline" data-plus
                       data-confirm="Clôturer l'exercice <?= (int) $annee ?><?= $clotureAnnee === null || $clotureAnnee < $annee - 1 ? ' et tous ceux qui le précèdent' : '' ?> ? Ses écritures ne pourront plus être ajoutées, modifiées ni supprimées. Une sauvegarde est faite avant.">
                     <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
                     <input type="hidden" name="annee" value="<?= (int) $annee ?>">
                     <button type="submit" class="btn ghost"><?= icon('lock') ?><span class="lbl"> Clôturer <?= (int) $annee ?></span></button>
                 </form>
                 <?php elseif (est_admin() && $clotureAnnee === $annee): ?>
-                <form method="post" action="?p=compta_exercice_cloturer" class="d-inline"
+                <form method="post" action="?p=compta_exercice_cloturer" class="d-inline" data-plus
                       data-confirm="Rouvrir l'exercice <?= (int) $annee ?> ? Ses écritures redeviennent modifiables. Une sauvegarde est faite avant.">
                     <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
                     <input type="hidden" name="annee" value="<?= (int) $annee ?>">
@@ -64,8 +65,6 @@ $anneeClose = $clotureAnnee !== null && $annee <= $clotureAnnee;
                     <button type="submit" class="btn ghost"><?= icon('unlock') ?><span class="lbl"> Rouvrir <?= (int) $annee ?></span></button>
                 </form>
                 <?php endif; ?>
-                <?php // data-plus : derrière « … » d'office — sans action pleine, le
-                      // dernier du bloc serait pris pour l'action principale. ?>
                 <a class="btn ghost" href="?p=compta_bilan_imprimer&annee=<?= (int) $annee ?>&prec=<?= $nbPrec ?>" data-preview data-plus target="_blank" rel="noopener"><?= icon('eye') ?><span class="lbl"> Aperçu</span></a>
             </div>
 

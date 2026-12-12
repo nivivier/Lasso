@@ -9,6 +9,14 @@ puis sont promues sur le canal **stable** en figeant une version.
 
 ## [Non publié]
 
+## [3.4.5] — 2026-12-12
+
+### Modifié
+- **Comptes annuels** : « Clôturer » (et « Rouvrir ») passe dans le menu
+  « … » de la page, avec l'aperçu.
+- **Analyse d'un axe** : le filtre des années est dans le cadre central de
+  l'en-tête, comme sur la page Analyse.
+
 ## [3.4.4] — 2026-12-12
 
 ### Ajouté

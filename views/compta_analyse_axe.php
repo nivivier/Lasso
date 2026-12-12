@@ -12,19 +12,26 @@ $nbCols = count($cols);
 
 <div class="module-content"><div class="module-content-inner">
 <?= lien_retour('?p=compta_analyse&annee=' . (int) $annee, 'Comptabilité analytique') ?>
-<div class="page-head">
-    <div class="page-head-title">
+<?php // Le filtre des années dans le cadre central, comme sur ?p=compta_analyse :
+      // page secondaire, le bandeau commun (et son créneau) se tait — le cadre
+      // est donc posé ici, avec les mêmes classes. ?>
+<div class="page-head page-head-bande">
+    <div class="page-head-title page-head-titre-page">
         <h1><?= e((string) $axe['libelle']) ?><?php if ($axe['code']): ?> <span class="muted small"><?= e((string) $axe['code']) ?></span><?php endif; ?></h1>
-        <form method="get">
-            <input type="hidden" name="p" value="compta_analyse_axe">
-            <input type="hidden" name="axe" value="<?= (int) $axe['id'] ?>">
-            <select name="annee" class="inline-year-select" data-submit-on-change>
-                <option value="0" <?= $annee === 0 ? 'selected' : '' ?>>Toutes</option>
-                <?php foreach ($annees as $a): ?>
-                    <option value="<?= (int) $a ?>" <?= (int) $a === $annee ? 'selected' : '' ?>><?= (int) $a ?></option>
-                <?php endforeach; ?>
-            </select>
-        </form>
+        <span class="page-head-outils"><div class="toolbar">
+            <form method="get" class="filters">
+                <input type="hidden" name="p" value="compta_analyse_axe">
+                <input type="hidden" name="axe" value="<?= (int) $axe['id'] ?>">
+                <label>Année
+                    <select name="annee" data-submit-on-change>
+                        <option value="0" <?= $annee === 0 ? 'selected' : '' ?>>Toutes</option>
+                        <?php foreach ($annees as $a): ?>
+                            <option value="<?= (int) $a ?>" <?= (int) $a === $annee ? 'selected' : '' ?>><?= (int) $a ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </label>
+            </form>
+        </div></span>
     </div>
 </div>
 
