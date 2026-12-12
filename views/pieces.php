@@ -143,7 +143,7 @@ $nbCols = 6;
                     <?= $retard ? '<strong>' . e($jour($p['date_echeance'])) . '</strong>' : e($jour($p['date_echeance'])) ?>
                 <?php else: ?>—<?php endif; ?>
             </td>
-            <td class="carte-garde num col-montant <?= (float) $p['montant'] < 0 ? 'montant-neg' : 'montant-pos' ?>"><?= chf((float) $p['montant']) ?></td>
+            <td class="carte-garde num col-montant <?= piece_sens_negatif($p) ? 'montant-neg' : 'montant-pos' ?>"><?= piece_montant_html($p) ?></td>
             <td class="carte-garde col-etat"><?= piece_badge_html($p, $etatP, $retard) ?></td>
         </tr>
     <?php endforeach; ?>

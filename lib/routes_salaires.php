@@ -895,6 +895,16 @@ function route_fiches(): void
     $statut    = filtre_coche('statut', 'fiches_statut', ['avenir', 'apayer', 'payees']);
     $annee     = filtre_coche('annee', 'fiches_annee');
     $employeId = filtre_coche('employe_id', 'fiches_employe');
+    // Axes : ceux que portent les lignes d'au moins une fiche — un axe que
+    // rien ne porte ne ferait que rendre une liste vide. « sans_axe » : les
+    // fiches dont aucune ligne n'est ventilée (même mot que ?p=compta_ecritures).
+    $analytique = module_actif('analytique');
+    $axesFiches = $analytique ? db()->query(
+        'SELECT a.id, a.code, a.libelle FROM axes_analytiques a
+          WHERE EXISTS (SELECT 1 FROM fiche_lignes fl WHERE fl.axe_analytique_id = a.id)
+          ORDER BY a.ordre, a.id'
+    )->fetchAll() : [];
+    $axeFiltre = $axesFiches ? filtre_coche('axe', 'fiches_axe', array_merge(['sans_axe'], array_map('strval', array_column($axesFiches, 'id'))), true) : [];
     // Recherche texte (nom/prénom employé) : voir recherche_sql(), lib/helpers.php.
     $recherche = trim((string) ($_GET['q'] ?? ''));
     $where  = ' WHERE 1=1';
@@ -918,6 +928,18 @@ function route_fiches(): void
     if ($employeId) {
         $where .= ' AND f.employe_id IN (' . sql_in($employeId) . ')';
         $params = array_merge($params, $employeId);
+    }
+    if ($axeFiltre) {
+        $axeConds = [];
+        $axeIds   = array_map('intval', array_diff($axeFiltre, ['sans_axe']));
+        if (in_array('sans_axe', $axeFiltre, true)) {
+            $axeConds[] = 'NOT EXISTS (SELECT 1 FROM fiche_lignes fl WHERE fl.fiche_id = f.id AND fl.axe_analytique_id IS NOT NULL)';
+        }
+        if ($axeIds) {
+            $axeConds[] = 'EXISTS (SELECT 1 FROM fiche_lignes fl WHERE fl.fiche_id = f.id AND fl.axe_analytique_id IN (' . sql_in($axeIds) . '))';
+            $params = array_merge($params, $axeIds);
+        }
+        $where .= ' AND (' . implode(' OR ', $axeConds) . ')';
     }
     // Médaillons du tableau de bord : une fiche du mois M se verse pendant
     // M+1 (« à faire ») et n'est « en retard » qu'à partir de M+2. Les cases
@@ -991,7 +1013,7 @@ function route_fiches(): void
 
     // Axes par fiche (une seule requête groupée)
     $axesParFiche = [];
-    if ($fiches && module_actif('analytique')) {
+    if ($fiches && $axesFiches) {
         $ficheIds = array_column($fiches, 'id');
         $inPlh = sql_in($ficheIds);
         $stmtAx = db()->prepare(
@@ -1016,9 +1038,10 @@ function route_fiches(): void
         'vue' => $vue, 'duoSel' => $duo['duoSel'],
         'fiches' => $fiches, 'annee' => $annee, 'annees' => $annees, 'statut' => $statut,
         'employes' => $employes, 'employeId' => $employeId, 'recherche' => $recherche,
-        'axesParFiche' => $axesParFiche, 'totaux' => $totaux, 'tri' => $tri,
+        'axesParFiche' => $axesParFiche, 'axesFiches' => $axesFiches, 'axeFiltre' => $axeFiltre,
+        'totaux' => $totaux, 'tri' => $tri,
         'pgRoute' => 'fiches',
-        'pgParams' => array_filter(['annee' => $annee, 'statut' => $statut, 'employe_id' => $employeId, 'q' => $recherche]),
+        'pgParams' => array_filter(['annee' => $annee, 'statut' => $statut, 'employe_id' => $employeId, 'axe' => $axeFiltre, 'q' => $recherche]),
         'pgPage' => $pgPage, 'pgTaille' => $pgTaille, 'pgTotal' => $pgTotal]), 'Fiches de salaire');
 }
 

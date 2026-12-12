@@ -545,7 +545,9 @@ $fabriquerPdf = function (string $titre, string $tiers, float $montant, string $
 };
 
 $piecesSrc = [
-    // [type, libellé, tiers, montant, mois, état voulu]
+    // [type, libellé, tiers, montant, mois, état voulu, sens si « autre »]
+    // Montant saisi sans signe, comme au formulaire : le signe vient du sens
+    // (PIECE_TYPES, ou la 7e colonne pour « autre »), dépense < 0.
     ['facture_recue', 'Location de la salle',          'Salle des Marronniers',   780.00,  1, 'classee'],
     ['facture_recue', 'Impression des affiches',       'Atelier Papier-Carbone',  432.50,  2, 'classee'],
     ['facture_recue', 'Assurance responsabilité',      'Fondation du Pont-Neuf',  615.00,  3, 'a_rapprocher'],
@@ -561,20 +563,26 @@ $piecesSrc = [
     ['remboursement', 'Péages et parking',             '',                         92.50,  6, 'a_rapprocher'],
     ['quittance',     'Don en espèces',                '',                        500.00,  2, 'classee'],
     ['quittance',     'Participation aux frais',       '',                        250.00,  5, 'classee'],
-    ['autre',         'Contrat de coproduction',       'Théâtre du Pré-Vert',    3200.00,  1, 'a_payer'],
-    ['autre',         'Attestation de subvention',     'Commune de Pré-Fleuri',  6000.00,  2, 'classee'],
+    ['autre',         'Contrat de coproduction',       'Théâtre du Pré-Vert',    3200.00,  1, 'a_payer',  'depense'],
+    ['autre',         'Attestation de subvention',     'Commune de Pré-Fleuri',  6000.00,  2, 'classee', 'recette'],
 ];
 $structuresParNom = [];
 foreach ($pdo->query('SELECT id, nom FROM structures') as $r) {
     $structuresParNom[$r['nom']] = (int) $r['id'];
 }
-$ecrituresLibres = array_values(array_filter($ecritures, fn ($e) => $e['sens'] === 'charge'));
+// Une pièce se rapproche d'une écriture de SON sens : une dépense d'un débit,
+// une recette d'un crédit.
+$ecrituresLibres = [
+    'depense' => array_values(array_filter($ecritures, fn ($e) => $e['sens'] === 'charge')),
+    'recette' => array_values(array_filter($ecritures, fn ($e) => $e['sens'] !== 'charge')),
+];
 $nPiece = 0;
 $pdo->beginTransaction();
 foreach ($piecesSrc as $i => $ps) {
     [$type, $libelle, $tiers, $montant, $mois, $etat] = $ps;
     $datePiece = sprintf('%04d-%02d-%02d', $annee, $mois, mt_rand(2, 26));
     $meta = PIECE_TYPES[$type];
+    $sens = $meta['sens'] ?: ($ps[6] ?? 'depense');
     // Une dépense avancée (remboursement) et une quittance désignent QUI :
     // une personne du carnet, ou une structure.
     $personneId = in_array($type, ['remboursement', 'quittance'], true) ? $personnes[($i * 3) % count($personnes)] : null;
@@ -583,12 +591,12 @@ foreach ($piecesSrc as $i => $ps) {
         'type'       => $type,
         'libelle'    => $libelle,
         'tiers'      => $tiers,
-        'montant'    => $montant,
+        'montant'    => $sens === 'recette' ? $montant : -$montant,
         'date_piece' => $datePiece,
         'date_echeance' => $meta['echeance'] ? date('Y-m-d', strtotime($datePiece . ' +30 days')) : '',
         'date_payee' => $etat === 'a_payer' ? '' : date('Y-m-d', strtotime($datePiece . ' +' . mt_rand(1, 20) . ' days')),
         'mode_paiement' => $etat === 'a_payer' ? '' : ($etat === 'classee' && $i % 5 === 0 ? 'hors_compte' : 'compte'),
-        'plan_compte_id' => $meta['sens'] === 'recette' ? $plan['Dons'] : $plan[$choix(['Matériel', 'Déplacements', 'Autres charges', 'Locations de matériel'])],
+        'plan_compte_id' => $sens === 'recette' ? $plan['Dons'] : $plan[$choix(['Matériel', 'Déplacements', 'Autres charges', 'Locations de matériel'])],
         'notes'      => '',
         'structure_id' => $structureId,
         'personne_id'  => $personneId,
@@ -611,8 +619,8 @@ foreach ($piecesSrc as $i => $ps) {
     }
     $pid = $ins('pieces', $data);
     // « Classée » = rapprochée d'une écriture (ou payée hors du compte suivi).
-    if ($etat === 'classee' && $data['mode_paiement'] === 'compte' && $ecrituresLibres) {
-        $e = array_shift($ecrituresLibres);
+    if ($etat === 'classee' && $data['mode_paiement'] === 'compte' && $ecrituresLibres[$sens]) {
+        $e = array_shift($ecrituresLibres[$sens]);
         $pdo->prepare('UPDATE pieces SET ecriture_id = ? WHERE id = ?')->execute([$e['id'], $pid]);
     }
     $nPiece++;

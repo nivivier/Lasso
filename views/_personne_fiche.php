@@ -195,7 +195,7 @@ $champ = fn (string $c): string => e((string) ($p[$c] ?? ''));
             <a class="mini-carte-nom titre-lien" href="<?= e(url_avec_retour('?p=piece&id=' . (int) $pc['id'], 'personne', $id)) ?>"><?= e((string) $pc['libelle']) ?></a>
             <span class="mini-carte-detail"><?= e($pcType['libelle']) ?><?= $pc['numero'] !== '' ? ' · ' . e((string) $pc['numero']) : '' ?></span>
             <span class="mini-carte-cote">
-                <span class="<?= (float) $pc['montant'] < 0 ? 'montant-neg' : 'montant-pos' ?>"><?= chf((float) $pc['montant']) ?></span>
+                <span class="<?= piece_sens_negatif($pc) ? 'montant-neg' : 'montant-pos' ?>"><?= piece_montant_html($pc) ?></span>
                 <?= piece_badge_html($pc) ?>
             </span>
         </li>

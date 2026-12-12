@@ -1,5 +1,5 @@
 /* =================== Buttons =================== */
-button, .btn {
+button, .btn, .piece-lier-btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 7px; font: inherit; font-size: var(--fs-basic); cursor: pointer;
     background: var(--highlight); color: #fff; border: var(--btn-border-w) solid var(--highlight);
     /* Capsule : un bouton est le seul objet de l'écran qu'on ENFONCE, et la
@@ -12,13 +12,13 @@ button, .btn {
 /* Survol d'un bouton plein : la variante foncée en clair. En sombre, --highlight-d
    est CLAIRE (elle sert surtout de texte, voir couleurs_derivees()) : un aplat
    clair sous un texte blanc. On y éclaircit donc l'accent lui-même. */
-button:hover, .btn:hover {
+button:hover, .btn:hover, .piece-lier-btn:hover {
     background: light-dark(var(--highlight-d), var(--highlight));
     border-color: light-dark(var(--highlight-d), var(--highlight));
     filter: brightness(calc(1 + var(--sombre) * .18));
     text-decoration: none;
 }
-button:active, .btn:active { transform: translateY(1px); }
+button:active, .btn:active, .piece-lier-btn:active { transform: translateY(1px); }
 /* Le secondaire est un CONTOUR D'ENCRE, pas une boîte grise : à côté d'un
    primaire en couleur pleine, un fond blanc bordé de gris se lit comme un champ
    désactivé. Même graisse que le primaire — c'est une action, pas une note. La

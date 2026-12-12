@@ -58,7 +58,7 @@ $jour = fn (?string $d): string => $d ? date('d.m.Y', strtotime($d)) : '—';
                     <?= e((string) ($ecr['tiers'] ?: $ecr['texte'])) ?>
                     <span class="row-field-txt"><?= e((string) $ecr['compte_libelle']) ?> · <?= e($jour($ecr['date_op'])) ?></span>
                 </td>
-                <td class="num <?= (float) $p['montant'] < 0 ? 'montant-neg' : 'montant-pos' ?>"><?= chf((float) $p['montant']) ?></td>
+                <td class="num <?= piece_sens_negatif($p) ? 'montant-neg' : 'montant-pos' ?>"><?= piece_montant_html($p) ?></td>
                 <td>
                     <?php // Le nom retrouvé dans le libellé fait toute la
                           // différence entre « probablement » et « sûrement » :

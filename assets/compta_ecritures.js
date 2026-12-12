@@ -170,10 +170,12 @@ const DONNEES = JSON.parse(document.getElementById('compta-ecritures-donnees').t
             if (!vide) {
                 vide = document.createElement('button');
                 vide.type = 'button';
-                vide.className = 'badge cat-ajouter-btn';
+                vide.className = 'row-edit-btn cat-ajouter-btn';
                 vide.title = 'Lettrer cette écriture';
                 vide.setAttribute('aria-label', 'Lettrer cette écriture');
-                vide.textContent = '+';
+                // Même icône que le « + » de la colonne Axe, rendue côté
+                // serveur par icon('plus').
+                vide.innerHTML = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>';
                 cell.appendChild(vide);
             }
         } else {

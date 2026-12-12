@@ -42,11 +42,10 @@ a.piece-etat:focus-visible { color: var(--primary); outline: 2px solid var(--pri
 /* Une dispense n'est pas un justificatif : le tiret se tient en retrait des
    trois icônes qui, elles, désignent une preuve. */
 .piece-etat-dispensee { opacity: .45; }
-/* Le bouton de dépôt est un .row-edit-btn ordinaire : il ne paraît qu'au
-   survol de sa cellule, comme les crayons voisins — une colonne pleine de
-   trombones gris aurait dit « il manque partout » là où elle doit dire « il
-   manque ICI ». La règle de survol est celle de .row-edit-btn, élargie à
-   .piece-cell plutôt que redite ici. */
+/* Trombone et « + » de la colonne « Pièce » : des .row-edit-btn révélés au
+   survol de leur cellule, comme les crayons — une colonne pleine de trombones
+   dirait « il manque partout ». Liens ou <summary>, ils rejoignent les règles
+   de base des boutons (07) pour l'ombre et le survol. */
 
 /* « Pièce attendue », dans l'édition d'une ligne du plan comptable : sur une
    seule ligne, sans quoi la case et son libellé se coupent en deux au milieu
@@ -126,18 +125,22 @@ a.piece-etat:focus-visible { color: var(--primary); outline: 2px solid var(--pri
    « 12'345.60 CHF », une date en « jj.mm.aaaa » plus son calendrier. Une
    colonne entière serait de la place prise à l'intitulé, le seul des quatre
    dont la longueur soit libre.
-   Base des flexibles tenue basse (160 + 180) pour que les quatre tiennent sur
-   une ligne dans une carte de 700px : mesuré, 160+180+145+150 et trois écarts
-   de 12 = 671. */
-.champs-rangee > .pf-tiers   { flex: 2 1 160px; }
+   Base des flexibles tenue basse (150 + 180) pour que les quatre tiennent sur
+   une ligne dans une carte de 700px : mesuré, 150+180+170+150 et trois écarts
+   de 12 = 686. */
+.champs-rangee > .pf-tiers   { flex: 2 1 150px; }
 .champs-rangee > .pf-libelle { flex: 3 1 180px; }
-.champs-rangee > .pf-montant { flex: 0 0 145px; }
+.champs-rangee > .pf-montant { flex: 0 0 170px; }
 .champs-rangee > .pf-sens    { flex: 1 1 190px; }
 .champs-rangee > .pf-date    { flex: 0 0 150px; }
 /* .pct-input est plafonné à 150px pour son usage d'origine (un taux dans un
    tableau) : ici c'est la cellule qui donne la largeur, et le plafond
    l'empêcherait de la remplir. */
 .champs-rangee > .pf-montant .pct-input { max-width: none; }
+/* La monnaie à la place du suffixe « CHF ». */
+.pf-montant .pct-suffix-menu { padding: 0; }
+.form .pf-montant .pct-suffix-menu select { width: auto; border: none; border-radius: 0; background-color: transparent;
+    padding: 0 var(--esp-5) 0 var(--esp-2); color: var(--muted); font-weight: 600; }
 
 /* « Plus de détails » — le repli d'un formulaire dont la plupart des champs ne
    servent qu'une fois sur dix (le dépôt d'une pièce : échéance, bénéficiaire,
@@ -174,3 +177,6 @@ a.piece-etat:focus-visible { color: var(--primary); outline: 2px solid var(--pri
    sur le haut de sa cellule : les deux disent la même chose du paiement. */
 .piece-hors-compte { align-self: end; padding-bottom: 9px; }
 
+
+.piece-montant { white-space: nowrap; }
+.piece-chf { display: block; color: var(--muted); font-size: var(--fs-small); font-weight: 400; }

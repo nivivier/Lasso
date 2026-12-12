@@ -49,12 +49,18 @@ function autres_filtres_fn(array $tousFiltres): Closure
 // en session, sinon défaut. $cleSession est généralement préfixée par l'écran
 // (« fiches_annee », « ecr_annee »…) pour ne pas mélanger les filtres entre
 // pages qui partagent un même nom de paramètre GET (ex. « annee »).
+//
+// Une valeur simple, toujours : un tableau (« ?vue[]=x », ou le même nom de
+// paramètre porté par un filtre à cases) n'est ni mémorisé ni rendu — chaque
+// appelant le convertit en chaîne ou en entier, d'où un avertissement « Array
+// to string conversion » à chaque page.
 function filtre_persistant(string $cleGet, string $cleSession, $defaut)
 {
-    if (isset($_GET[$cleGet])) {
+    if (isset($_GET[$cleGet]) && is_scalar($_GET[$cleGet])) {
         $_SESSION[$cleSession] = $_GET[$cleGet];
     }
-    return $_SESSION[$cleSession] ?? $defaut;
+    $v = $_SESSION[$cleSession] ?? $defaut;
+    return is_scalar($v) ? $v : $defaut;
 }
 
 // --- La vue deux colonnes (?vue=duo) ---------------------------------------
@@ -106,7 +112,9 @@ function duo_selection(string $vue, array $lignes, callable $donnees): array
 //
 // Le tri est donc SQL, et mémorisé en session comme les filtres et la taille de
 // page : il survit à un changement de page, de filtre ou de recherche. Deux
-// paramètres, `tri` (la clé de colonne) et `sens` (asc|desc).
+// paramètres, `tri` (la clé de colonne) et `ordre` (asc|desc).
+// ⚠️ Pas `sens` : c'est le nom du filtre crédit/débit des écritures, un
+// tableau — les deux se marchaient dessus dans l'URL.
 //
 // $colonnes est une liste blanche « clé => expression SQL », l'expression
 // pouvant être un TABLEAU quand la colonne se trie sur plusieurs champs (nom
@@ -123,7 +131,7 @@ function duo_selection(string $vue, array $lignes, callable $donnees): array
 function tri_colonne(string $cleSession, array $colonnes): array
 {
     $cle = (string) filtre_persistant('tri', $cleSession . '_tri', '');
-    $sens = (string) filtre_persistant('sens', $cleSession . '_sens', 'asc');
+    $sens = (string) filtre_persistant('ordre', $cleSession . '_sens', 'asc');
     if (!isset($colonnes[$cle])) {
         $cle = '';
     }
@@ -156,8 +164,8 @@ function tri_colonne(string $cleSession, array $colonnes): array
 function tri_entete_html(string $page, string $cle, string $libelle, array $tri, array $autresParams = []): string
 {
     $actif = $tri['cle'] === $cle;
-    $suivant = !$actif ? ['tri' => $cle, 'sens' => 'asc']
-             : ($tri['sens'] === 'asc' ? ['tri' => $cle, 'sens' => 'desc'] : ['tri' => '', 'sens' => 'asc']);
+    $suivant = !$actif ? ['tri' => $cle, 'ordre' => 'asc']
+             : ($tri['sens'] === 'asc' ? ['tri' => $cle, 'ordre' => 'desc'] : ['tri' => '', 'ordre' => 'asc']);
     // `tri` vide et non absent : filtre_persistant() n'écrase la session que si
     // la clé est PRÉSENTE en GET. Absente, on retomberait sur le tri mémorisé.
     $url = '?' . http_build_query(['p' => $page] + $suivant + array_filter($autresParams, fn ($v) => $v !== '' && $v !== []));

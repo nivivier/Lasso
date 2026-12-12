@@ -1,6 +1,6 @@
 <?php /** @var array $fiches */ /** @var array $annee */ /** @var array $annees */ /** @var array $statut */
 /** @var array $employes */ /** @var array $employeId */ /** @var string $recherche */
-/** @var array $axesParFiche */ /** @var array $totaux */ /** @var array $tri */
+/** @var array $axesParFiche */ /** @var array $axesFiches */ /** @var array $axeFiltre */ /** @var array $totaux */ /** @var array $tri */
 /** @var string $pgRoute */ /** @var array $pgParams */ /** @var int $pgPage */ /** @var int $pgTaille */ /** @var int $pgTotal */ ?>
 <?php
 // Filtres de colonne (EXPÉRIMENTAL) : Statut/Date/Employé vivent chacun à
@@ -14,16 +14,23 @@ $anneeLabels = [];
 foreach ($annees as $a) { $anneeLabels[(int) $a] = (string) (int) $a; }
 $employeLabels = [];
 foreach ($employes as $emp) { $employeLabels[(int) $emp['id']] = trim($emp['prenom'] . ' ' . $emp['nom']); }
-$autresStatut  = array_filter(['annee' => $annee, 'employe_id' => $employeId, 'q' => $recherche]);
-$autresAnnee   = array_filter(['statut' => $statut, 'employe_id' => $employeId, 'q' => $recherche]);
-$autresEmploye = array_filter(['statut' => $statut, 'annee' => $annee, 'q' => $recherche]);
+// La colonne « Axes » et son entonnoir : dès qu'une fiche porte un axe, et
+// non selon la page affichée — filtrée sur « Sans axe », elle disparaîtrait
+// avec l'entonnoir qui permet d'en sortir.
+$colAxes = (bool) $axesFiches;
+$axeLabels = ['sans_axe' => '— Sans axe —'];
+foreach ($axesFiches as $ax) { $axeLabels[(int) $ax['id']] = (string) ($ax['code'] ?: $ax['libelle']); }
+$autresStatut  = array_filter(['annee' => $annee, 'employe_id' => $employeId, 'axe' => $axeFiltre, 'q' => $recherche]);
+$autresAnnee   = array_filter(['statut' => $statut, 'employe_id' => $employeId, 'axe' => $axeFiltre, 'q' => $recherche]);
+$autresEmploye = array_filter(['statut' => $statut, 'annee' => $annee, 'axe' => $axeFiltre, 'q' => $recherche]);
+$autresAxe     = array_filter(['statut' => $statut, 'annee' => $annee, 'employe_id' => $employeId, 'q' => $recherche]);
 // Les liens de tri reportent tous les filtres actifs : l'URL d'une liste triée
 // dit alors ce qu'elle montre. ⚠️ Ce report n'est qu'un reflet, il ne PILOTE
 // rien — sans son marqueur « <clé>_set », filtre_coche() ignore `$_GET` et
 // retombe sur la session (voir lien_liste_filtree() pour un lien qui, lui, doit
 // vraiment imposer un filtre). C'est la session qui fait survivre les
 // entonnoirs au clic sur un en-tête.
-$tousFiltres = array_filter(['statut' => $statut, 'annee' => $annee, 'employe_id' => $employeId, 'q' => $recherche]);
+$tousFiltres = array_filter(['statut' => $statut, 'annee' => $annee, 'employe_id' => $employeId, 'axe' => $axeFiltre, 'q' => $recherche]);
 
 // Liens du sélecteur d'affichage (liste / deux colonnes) : mêmes filtres
 // actifs, seule la vue change — comme ?p=structures.
@@ -54,11 +61,13 @@ $fChoisie = $f ?? null;
         ob_start(); ?>
             <?= filtre_colonne_html('fiches', 'annee', $anneeLabels, $annee, $autresAnnee, 'Année') ?>
             <?= filtre_colonne_html('fiches', 'employe_id', $employeLabels, $employeId, $autresEmploye, 'Employé') ?>
+            <?php if ($colAxes): ?><?= filtre_colonne_html('fiches', 'axe', $axeLabels, $axeFiltre, $autresAxe, 'Axes') ?><?php endif; ?>
             <?= filtre_colonne_html('fiches', 'statut', $statutLabels, $statut, $autresStatut, 'Paiement') ?>
         <?php
         $fmColonnes = ob_get_clean();
         $fmActifs = filtre_colonne_actifs_html('fiches', 'annee', $anneeLabels, $annee, $autresAnnee)
             . filtre_colonne_actifs_html('fiches', 'employe_id', $employeLabels, $employeId, $autresEmploye)
+            . ($colAxes ? filtre_colonne_actifs_html('fiches', 'axe', $axeLabels, $axeFiltre, $autresAxe) : '')
             . filtre_colonne_actifs_html('fiches', 'statut', $statutLabels, $statut, $autresStatut);
         // En deux colonnes la liste est en cartes, son <thead> est masqué : le
         // panneau « Filtres » reste visible à toute largeur (voir ?p=structures).
@@ -80,7 +89,7 @@ $fChoisie = $f ?? null;
     </div>
 
 <?php // 7 = Date, Employé, Brut, Net, Paiement, Coût employeur, Envoyée. ?>
-<?php $nbCols = 7 + ($axesParFiche ? 1 : 0); ?>
+<?php $nbCols = 7 + ($colAxes ? 1 : 0); ?>
 <?php
 // En deux colonnes, la liste n'est pas réécrite : elle est rendue telle quelle
 // et CAPTURÉE pour aller dans le volet de gauche (voir views/_duo.php).
@@ -95,7 +104,7 @@ if ($vue === 'duo') { ob_start(); }
                   // après coup, le second une icône d'état à deux valeurs que
                   // l'entonnoir « Paiement » dit déjà mieux. ?>
             <?php $triCol = fn (string $cle, string $lib): string => tri_entete_html('fiches', $cle, $lib, $tri, $tousFiltres); ?>
-            <th class="col-reinit-hote col-date"><?= bouton_reinit_filtres('fiches', ['statut', 'annee', 'employe_id'], (bool) ($statut || $annee || $employeId)) ?>
+            <th class="col-reinit-hote col-date"><?= bouton_reinit_filtres('fiches', ['statut', 'annee', 'employe_id', 'axe'], (bool) ($statut || $annee || $employeId || $axeFiltre)) ?>
                 <span class="col-th">
                     <?= $triCol('date', 'Date') ?>
                     <?= filtre_colonne_html('fiches', 'annee', $anneeLabels, $annee, $autresAnnee) ?>
@@ -107,7 +116,14 @@ if ($vue === 'duo') { ob_start(); }
                     <?= filtre_colonne_html('fiches', 'employe_id', $employeLabels, $employeId, $autresEmploye) ?>
                 </span>
             </th>
-            <?php if ($axesParFiche): ?><th class="col-petit">Axes</th><?php endif; ?>
+            <?php if ($colAxes): ?>
+            <th class="col-petit">
+                <span class="col-th">
+                    Axes
+                    <?= filtre_colonne_html('fiches', 'axe', $axeLabels, $axeFiltre, $autresAxe) ?>
+                </span>
+            </th>
+            <?php endif; ?>
             <?php // Charges sociales, impôt à la source et charges patronales ne
                   // figurent plus ici : onze colonnes de même poids ne se lisaient
                   // plus. Ce détail reste sur la fiche elle-même, où on le consulte
@@ -144,7 +160,7 @@ if ($vue === 'duo') { ob_start(); }
         <tr class="row-link <?= $vue === 'duo' && (int) $f['id'] === $duoSel ? 'ligne-active' : '' ?>" tabindex="0" role="link" data-href="<?= e($hrefLigne) ?>">
             <td class="carte-garde col-date"><a href="<?= e($hrefLigne) ?>" class="titre-lien"><?= e(mois_nom((int) $f['mois'])) ?> <?= (int) $f['annee'] ?></a></td>
             <td class="carte-garde col-employe"><?= avatar_initiales((string) $f['employe_nom'], (string) ($f['avatar_couleur'] ?? ''), (string) ($f['avatar_photo'] ?? '')) ?><?= e($f['employe_nom']) ?></td>
-            <?php if ($axesParFiche): ?>
+            <?php if ($colAxes): ?>
             <?php // Étiquettes plutôt qu'une liste séparée par des virgules : un axe
                   // est une catégorie, pas une phrase — même composant que les
                   // étiquettes de structures. ?>
@@ -172,7 +188,7 @@ if ($vue === 'duo') { ob_start(); }
         <tr>
             <td></td>
             <td>Total</td>
-            <?php if ($axesParFiche): ?><td></td><?php endif; ?>
+            <?php if ($colAxes): ?><td></td><?php endif; ?>
             <td class="num"><?= chf($totBrut) ?></td>
             <td class="num"><?= chf($totNet) ?></td>
             <td></td>

@@ -66,7 +66,7 @@ function route_pieces(): void
         $pgPage  = 1;
         $pgTotal = $totalSansRecherche;
     } else {
-        [$rechSql, $rechParams] = recherche_sql(['p.libelle', 'p.tiers', 'p.numero', 'CAST(p.montant AS TEXT)']);
+        [$rechSql, $rechParams] = recherche_sql(['p.libelle', 'p.tiers', 'p.numero', 'CAST(p.montant AS TEXT)', 'CAST(p.montant_devise AS TEXT)']);
         $where .= $rechSql;
         $params = array_merge($params, $rechParams);
 
@@ -183,7 +183,8 @@ function route_piece_form(): void
 
         if ($piece) {
             $sql = 'UPDATE pieces SET type=?, structure_id=?, personne_id=?, libelle=?, tiers=?, montant=?,
-                    date_piece=?, date_echeance=?, date_payee=?, mode_paiement=?, plan_compte_id=?, notes=?';
+                    date_piece=?, date_echeance=?, date_payee=?, mode_paiement=?, plan_compte_id=?, notes=?,
+                    devise=?, montant_devise=?';
             $args = array_values($champs);
             // Une pièce qui redevient « à payer » lâche son écriture : gardé,
             // le rapprochement dirait le contraire de la date — et
@@ -292,19 +293,25 @@ function piece_champs_postes(): array
     // deux et posé la question de qui gagne.
     [$benefType, $benefId] = array_pad(explode(':', (string) ($_POST['beneficiaire'] ?? ''), 2), 2, '');
     $benefId = (int) $benefId;
+    // En devise étrangère, « montant » est le montant d'origine et l'équivalent
+    // CHF arrive par son propre champ — vide, il vaut 0 : « à préciser ».
+    $devise = valeur_autorisee((string) ($_POST['devise'] ?? ''), PIECE_DEVISES, 'CHF');
+    $etrangere = $devise !== 'CHF';
     return [
         'type'           => $type,
         'structure_id'   => $benefType === 's' && $benefId ? $benefId : null,
         'personne_id'    => $benefType === 'p' && $benefId ? $benefId : null,
         'libelle'        => trim((string) ($_POST['libelle'] ?? '')),
         'tiers'          => trim((string) ($_POST['tiers'] ?? '')),
-        'montant'        => piece_montant_poste($type),
+        'montant'        => piece_montant_poste($type, $etrangere ? 'montant_chf' : 'montant'),
         'date_piece'     => $date('date_piece'),
         'date_echeance'  => $date('date_echeance'),
         'date_payee'     => $payee,
         'mode_paiement'  => $mode,
         'plan_compte_id' => ((int) ($_POST['plan_compte_id'] ?? 0)) ?: null,
         'notes'          => trim((string) ($_POST['notes'] ?? '')),
+        'devise'         => $devise,
+        'montant_devise' => $etrangere ? piece_montant_poste($type) : 0.0,
     ];
 }
 
@@ -316,9 +323,9 @@ function piece_champs_postes(): array
 // la question que pour « autre », seul type dont on ne puisse rien déduire —
 // la poser partout revenait à faire choisir ce qu'on savait déjà, et à laisser
 // la porte ouverte à une facture reçue enregistrée en recette.
-function piece_montant_poste(string $type = 'autre'): float
+function piece_montant_poste(string $type = 'autre', string $champ = 'montant'): float
 {
-    $brut = str_replace(["'", "\u{202F}", ' '], '', (string) ($_POST['montant'] ?? '0'));
+    $brut = str_replace(["'", "\u{202F}", ' '], '', (string) ($_POST[$champ] ?? '0'));
     $val  = abs((float) $brut);
     $sens = (string) (PIECE_TYPES[$type]['sens'] ?? '');
     if ($sens === '') {
@@ -435,7 +442,7 @@ function route_piece_payee(): void
     require_login();
     check_csrf();
     $id = (int) ($_POST['id'] ?? 0);
-    if (!$id || !piece_charger($id)) {
+    if (!$id || !($piece = piece_charger($id))) {
         redirect('pieces');
     }
     // Ne fait que « Marquer payée ». L'inverse passe par « Modifier » (vider
@@ -449,6 +456,13 @@ function route_piece_payee(): void
     $mode = valeur_autorisee((string) ($_POST['mode_paiement'] ?? ''), array_keys(PIECE_MODES_PAIEMENT), 'compte');
     db()->prepare('UPDATE pieces SET date_payee = ?, mode_paiement = ? WHERE id = ?')
         ->execute([$date, $mode, $id]);
+    // En devise étrangère, le montant réellement payé en CHF, s'il est saisi.
+    // Laissé vide, l'équivalent connu (ou « à préciser ») reste tel quel.
+    $brut = str_replace(["'", "\u{202F}", ' '], '', (string) ($_POST['montant_chf'] ?? ''));
+    if (piece_devise_etrangere($piece) && abs((float) $brut) > 0) {
+        $chf = abs((float) $brut) * (piece_sens_negatif($piece) ? -1 : 1);
+        db()->prepare('UPDATE pieces SET montant = ? WHERE id = ?')->execute([$chf, $id]);
+    }
     redirect('piece', ['id' => $id, 'ok' => 'paiement']);
 }
 
@@ -543,7 +557,7 @@ function route_pieces_archive(): void
 
     $index = fopen('php://temp', 'r+');
     fwrite($index, "\xEF\xBB\xBF"); // BOM UTF-8, pour qu'Excel lise les accents
-    csv_ecrire($index, ['Date', 'Type', 'Intitulé', 'Tiers', 'Montant CHF', 'Échéance', 'Payée le',
+    csv_ecrire($index, ['Date', 'Type', 'Intitulé', 'Tiers', 'Montant CHF', 'Devise', 'Montant devise', 'Échéance', 'Payée le',
                      'Moyen', 'Catégorie', 'Écriture', 'Fichier']);
     $utilises = [];
     foreach ($pieces as $p) {
@@ -559,6 +573,8 @@ function route_pieces_archive(): void
             (string) $p['libelle'],
             (string) $p['tiers'],
             number_format((float) $p['montant'], 2, '.', ''),
+            (string) $p['devise'],
+            piece_devise_etrangere($p) ? number_format((float) $p['montant_devise'], 2, '.', '') : '',
             (string) $p['date_echeance'],
             (string) $p['date_payee'],
             PIECE_MODES_PAIEMENT[$p['mode_paiement']] ?? '',

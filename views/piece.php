@@ -80,7 +80,7 @@ $estImage  = str_starts_with((string) $p['mime'], 'image/');
         <table class="kv-table">
             <tr><th>Type</th><td><?= icon($typeInfo['icone']) ?> <?= e($typeInfo['libelle']) ?></td></tr>
             <tr><th>Tiers</th><td><?= $p['tiers'] !== '' ? e((string) $p['tiers']) : $vide ?></td></tr>
-            <tr><th>Montant</th><td class="<?= (float) $p['montant'] < 0 ? 'montant-neg' : 'montant-pos' ?>"><?= chf((float) $p['montant']) ?></td></tr>
+            <tr><th>Montant</th><td class="<?= piece_sens_negatif($p) ? 'montant-neg' : 'montant-pos' ?>"><?= piece_montant_html($p) ?></td></tr>
             <tr><th>Date</th><td><?= $jour($p['date_piece']) !== '' ? e($jour($p['date_piece'])) : $vide ?></td></tr>
             <?php if ($p['date_echeance'] !== ''): ?>
             <tr><th>Échéance</th><td><?= $retard ? '<strong>' . e($jour($p['date_echeance'])) . '</strong>' : e($jour($p['date_echeance'])) ?></td></tr>
@@ -150,6 +150,18 @@ $estImage  = str_starts_with((string) $p['mime'], 'image/');
                             <?php endforeach; ?>
                         </select>
                     </label>
+                    <?php // Le montant réellement débité ne se connaît qu'au
+                          // paiement ; laissé vide, l'équivalent reste « à
+                          // préciser » jusqu'au rapprochement. ?>
+                    <?php if (piece_devise_etrangere($p)): ?>
+                    <label><span>Payé en CHF</span>
+                        <span class="pct-input">
+                            <input name="montant_chf" type="text" inputmode="decimal" placeholder="à préciser"
+                                   value="<?= (float) $p['montant'] != 0.0 ? e(number_format(abs((float) $p['montant']), 2, '.', '')) : '' ?>">
+                            <span class="pct-suffix">CHF</span>
+                        </span>
+                    </label>
+                    <?php endif; ?>
                 </div>
                 <button type="submit" class="btn mt-16"><?= icon('check') ?> Marquer payée</button>
             </form>

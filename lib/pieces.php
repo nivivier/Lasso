@@ -54,6 +54,45 @@ const PIECE_TYPES = [
                         'aide' => 'Tout le reste. C\'est le seul type où le sens se choisit.'],
 ];
 
+// Les monnaies d'une pièce. Liste courte et fermée : CHF, puis celles dans
+// lesquelles l'association reçoit réellement des factures. `montant` reste
+// toujours l'équivalent en CHF — c'est lui que lisent rapprochements, tableau
+// de bord et comptabilité ; `montant_devise` garde le montant d'origine (0 pour
+// une pièce en CHF). Pour une devise étrangère, un `montant` à 0 veut dire
+// « équivalent pas encore connu » : il se fixe au paiement, et l'écriture
+// bancaire rapprochée le remplace toujours (piece_rapprocher()).
+const PIECE_DEVISES = ['CHF', 'EUR', 'USD', 'CAD', 'GBP'];
+
+function piece_devise_etrangere(array $p): bool
+{
+    return (string) ($p['devise'] ?? 'CHF') !== 'CHF';
+}
+
+// Le montant tel qu'on le lit sur la pièce, prêt à afficher (HTML échappé) :
+// en CHF, le nombre seul ; en devise, le montant d'origine suivi de son
+// équivalent — approché tant que la pièce n'est pas payée, exact ensuite.
+// $abs : sans signe (cartes où le sens est déjà dit).
+function piece_montant_html(array $p, bool $abs = false): string
+{
+    $f = fn (float $v): string => chf($abs ? abs($v) : $v);
+    if (!piece_devise_etrangere($p)) {
+        return e($f((float) ($p['montant'] ?? 0)));
+    }
+    $html = '<span class="piece-montant">' . e($f((float) ($p['montant_devise'] ?? 0)) . ' ' . $p['devise']) . '</span>';
+    $chf  = (float) ($p['montant'] ?? 0);
+    $note = $chf == 0.0
+        ? 'CHF à préciser'
+        : ((string) ($p['date_payee'] ?? '') === '' ? '≈ ' : '') . $f($chf) . ' CHF';
+    return $html . '<span class="piece-chf">' . e($note) . '</span>';
+}
+
+// Le signe d'une pièce, connu même quand son équivalent CHF ne l'est pas.
+function piece_sens_negatif(array $p): bool
+{
+    $v = piece_devise_etrangere($p) ? (float) ($p['montant_devise'] ?? 0) : (float) ($p['montant'] ?? 0);
+    return $v < 0;
+}
+
 // Le menu « Nouvelle pièce » : un type par entrée, pour qu'on arrive sur le
 // formulaire en ayant déjà répondu à sa première question. Rendu ici et non
 // dans chaque vue — la liste des pièces et le tableau de bord ouvrent le MÊME
@@ -288,7 +327,10 @@ function pieces_ecritures_rapprochables(array $piece, int $max = 200): array
     $montant = (float) ($piece['montant'] ?? 0);
     $ref     = (string) ($piece['date_payee'] ?: ($piece['date_echeance'] ?: $piece['date_piece']));
     $sienne  = (int) ($piece['ecriture_id'] ?? 0);
-    $sens    = $montant < 0 ? 'e.montant <= 0' : 'e.montant >= 0';
+    $sens    = piece_sens_negatif($piece) ? 'e.montant <= 0' : 'e.montant >= 0';
+    // Une pièce en devise dont l'équivalent n'est pas connu : rien à quoi
+    // comparer, seule la date départage.
+    $parMontant = $montant == 0.0 && piece_devise_etrangere($piece) ? '' : 'ABS(e.montant - :montant), ';
 
     $sql = "SELECT e.id, e.date_op, e.texte, e.tiers, e.montant, c.libelle AS compte_libelle
               FROM ecritures e
@@ -296,13 +338,34 @@ function pieces_ecritures_rapprochables(array $piece, int $max = 200): array
              WHERE $sens
                AND e.fiche_id IS NULL AND e.facture_id IS NULL
                AND (e.id = :sienne OR NOT EXISTS (SELECT 1 FROM pieces pz WHERE pz.ecriture_id = e.id))
-          ORDER BY ABS(e.montant - :montant), ABS(julianday(e.date_op) - julianday(:ref)), e.date_op DESC
+          ORDER BY {$parMontant}ABS(julianday(e.date_op) - julianday(:ref)), e.date_op DESC
              LIMIT :max";
     $stmt = db()->prepare($sql);
     $stmt->bindValue(':sienne', $sienne, PDO::PARAM_INT);
-    $stmt->bindValue(':montant', $montant);
+    if ($parMontant !== '') {
+        $stmt->bindValue(':montant', $montant);
+    }
     $stmt->bindValue(':ref', $ref !== '' ? $ref : date('Y-m-d'));
     $stmt->bindValue(':max', $max, PDO::PARAM_INT);
+    $stmt->execute();
+    return $stmt->fetchAll();
+}
+
+// Les pièces qu'une écriture peut encore recevoir : sans écriture et pas
+// réglées hors des comptes suivis — à payer ou payées non rapprochées. C'est
+// le menu du trombone de ?p=compta_ecritures, rendu UNE fois par page : le
+// script y garde, pour la ligne cliquée, celles du même sens et les plus
+// proches en montant puis en date (même ordre que
+// pieces_ecritures_rapprochables(), qui fait le chemin inverse).
+function pieces_libres(int $max = 200): array
+{
+    $stmt = db()->prepare(
+        "SELECT p.* FROM pieces p
+          WHERE p.ecriture_id IS NULL AND p.mode_paiement <> 'hors_compte'
+          ORDER BY COALESCE(NULLIF(p.date_payee, ''), NULLIF(p.date_echeance, ''), NULLIF(p.date_piece, ''), p.cree_le) DESC, p.id DESC
+          LIMIT ?"
+    );
+    $stmt->bindValue(1, $max, PDO::PARAM_INT);
     $stmt->execute();
     return $stmt->fetchAll();
 }
@@ -318,22 +381,27 @@ function pieces_ecritures_rapprochables(array $piece, int $max = 200): array
 // Rattacher vaut en revanche confirmation du paiement : une écriture est la
 // preuve que l'argent est parti. Une pièce qu'on rapproche sans l'avoir marquée
 // payée prend donc la date de l'écriture.
+//
+// Une pièce en devise étrangère prend aussi le MONTANT de l'écriture comme
+// équivalent CHF, qu'elle en ait déjà un ou non : ce qui est sorti du compte
+// fait foi, l'estimation saisie avant n'était qu'une estimation.
 function piece_rapprocher(int $pieceId, int $ecritureId): void
 {
     if ($ecritureId <= 0) {
         db()->prepare('UPDATE pieces SET ecriture_id = NULL WHERE id = ?')->execute([$pieceId]);
         return;
     }
-    $stmt = db()->prepare('SELECT date_op FROM ecritures WHERE id = ?');
+    $stmt = db()->prepare('SELECT date_op, montant FROM ecritures WHERE id = ?');
     $stmt->execute([$ecritureId]);
-    $dateOp = (string) ($stmt->fetchColumn() ?: '');
+    $ecr = $stmt->fetch() ?: ['date_op' => '', 'montant' => 0];
     db()->prepare(
         "UPDATE pieces
             SET ecriture_id = ?,
                 date_payee = CASE WHEN date_payee = '' THEN ? ELSE date_payee END,
-                mode_paiement = CASE WHEN mode_paiement = '' THEN 'compte' ELSE mode_paiement END
+                mode_paiement = CASE WHEN mode_paiement = '' THEN 'compte' ELSE mode_paiement END,
+                montant = CASE WHEN devise <> 'CHF' THEN ? ELSE montant END
           WHERE id = ?"
-    )->execute([$ecritureId, $dateOp, $pieceId]);
+    )->execute([$ecritureId, (string) $ecr['date_op'], (float) $ecr['montant'], $pieceId]);
 }
 
 // Supprime une pièce et le fichier qu'elle portait — sinon data/fichiers/

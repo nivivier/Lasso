@@ -455,6 +455,61 @@ check('et plus par le droit d\'administrateur', false, str_contains($srcBenef, "
 // un module allumé pour l'installation n'est pas un module ouvert à ce compte.
 check('aucun groupe derrière module_actif() seul', false, str_contains($srcBenef, 'module_actif('));
 
+// --- 16. Une pièce en devise étrangère ---------------------------------------
+// `montant` reste l'équivalent CHF — c'est lui que lit tout le reste — et le
+// montant d'origine part dans montant_devise. Un équivalent vide vaut 0 :
+// « à préciser ». L'écriture rapprochée le fixe toujours.
+$_POST = ['type' => 'facture_recue', 'montant' => '240', 'devise' => 'EUR', 'montant_chf' => ''];
+$c = piece_champs_postes();
+check('la devise est retenue', 'EUR', $c['devise']);
+check('le montant d\'origine est signé comme la pièce', -240.0, $c['montant_devise']);
+check('sans équivalent, le montant CHF est à préciser (0)', 0.0, $c['montant']);
+$_POST['montant_chf'] = '231.40';
+check('l\'équivalent saisi devient le montant CHF, signé', -231.4, piece_champs_postes()['montant']);
+$_POST = ['type' => 'facture_recue', 'montant' => '50', 'devise' => 'XYZ'];
+$c = piece_champs_postes();
+check('une devise inconnue retombe sur CHF', 'CHF', $c['devise']);
+check('…le montant saisi est alors le montant CHF', -50.0, $c['montant']);
+check('…et rien en devise', 0.0, $c['montant_devise']);
+$_POST = [];
+check('les colonnes postées existent toutes', [], array_diff(array_keys($c),
+    array_column($pdo->query('PRAGMA table_info(pieces)')->fetchAll(), 'name')));
+
+$pdo->exec("DELETE FROM ecritures");
+$pdo->exec("DELETE FROM pieces");
+$ecr(30, ['montant' => -233.15, 'date_op' => '2026-04-02']);
+$ecr(31, ['montant' => -999.00, 'date_op' => '2026-06-30']);
+$ecr(32, ['montant' => 500.00,  'date_op' => '2026-04-01']);
+$pdo->exec("INSERT INTO pieces (id, libelle, montant, devise, montant_devise, date_echeance)
+            VALUES (40, 'Facture Paris', 0, 'EUR', -240, '2026-04-01')");
+$pc = piece_charger(40);
+check('le montant affiché est celui d\'origine', true, str_contains(piece_montant_html($pc), 'EUR'));
+check('…avec un équivalent à préciser', true, str_contains(piece_montant_html($pc), 'CHF à préciser'));
+check('une pièce en devise à 0 CHF garde son sens', true, piece_sens_negatif($pc));
+$cand = array_column(pieces_ecritures_rapprochables($pc), 'id');
+check('sans équivalent : seules les dépenses, la plus proche en date d\'abord', [30, 31], array_map('intval', $cand));
+piece_rapprocher(40, 30);
+$pc = piece_charger(40);
+check('rapprochée, la pièce prend le montant de l\'écriture', -233.15, $pc['montant']);
+check('…garde son montant d\'origine', -240.0, $pc['montant_devise']);
+check('…et l\'équivalent n\'est plus « approché »', false, str_contains(piece_montant_html($pc), '≈'));
+// Même une estimation saisie cède devant l'écriture.
+$pdo->exec("UPDATE pieces SET ecriture_id = NULL, montant = -230 WHERE id = 40");
+piece_rapprocher(40, 30);
+check('l\'écriture remplace l\'estimation', -233.15, piece_charger(40)['montant']);
+// Le menu du trombone (?p=compta_ecritures) : seules les pièces encore libres.
+$pdo->exec("INSERT INTO pieces (id, libelle, montant, mode_paiement, date_payee) VALUES (42, 'Espèces', -20, 'hors_compte', '2026-04-01')");
+$pdo->exec("INSERT INTO pieces (id, libelle, montant) VALUES (43, 'Libre', -50)");
+$libres = array_map('intval', array_column(pieces_libres(), 'id'));
+check('pieces_libres() garde une pièce sans écriture', true, in_array(43, $libres, true));
+check('…écarte une pièce rapprochée', false, in_array(40, $libres, true));
+check('…et une pièce réglée hors des comptes suivis', false, in_array(42, $libres, true));
+// Une pièce en CHF ne se laisse jamais réécrire par le rapprochement.
+$pdo->exec("INSERT INTO pieces (id, libelle, montant) VALUES (41, 'En CHF', -1000)");
+piece_rapprocher(41, 31);
+check('une pièce en CHF garde son montant', -1000.0, piece_charger(41)['montant']);
+$pdo->exec("DELETE FROM pieces");
+
 @unlink($tmp);
 foreach (['-wal', '-shm'] as $suf) { @unlink($tmp . $suf); }
 

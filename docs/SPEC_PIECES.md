@@ -58,6 +58,9 @@ pieces
     libelle         « Facture Swisscom janvier »
     tiers           fournisseur, ou bénéficiaire pour une quittance
     montant         REAL, SIGNÉ COMME UNE ÉCRITURE : < 0 dépense, > 0 recette
+                    -- toujours en CHF ; 0 = « à préciser » pour une devise
+    devise          CHF | EUR | USD | CAD | GBP (PIECE_DEVISES), CHF par défaut
+    montant_devise  REAL, montant d'origine, même signe ; 0 pour une pièce en CHF
     date_piece      date du document
     date_echeance   quand elle doit être payée ('' si sans objet)
     date_payee      '' tant qu'elle ne l'est pas
@@ -75,6 +78,15 @@ pieces
 la solde doivent se comparer sans conversion : c'est ce qui rend le
 rapprochement lisible, et c'est la convention déjà en place (`montant > 0`
 crédit, `< 0` débit).
+
+**Une pièce en devise étrangère garde son montant d'origine, mais `montant`
+reste l'équivalent CHF** (migration 110) : c'est lui que lisent le
+rapprochement, le tableau de bord et la comptabilité, qui n'ont ainsi rien à
+savoir des devises. Il est facultatif à la saisie (« à préciser », 0), se
+précise au besoin en marquant la pièce payée (« Payé en CHF »), et **l'écriture
+rapprochée le remplace toujours** (`piece_rapprocher()`) : ce qui est sorti du
+compte fait foi, l'estimation n'en était qu'une. Liste de devises courte et
+fermée : celles dans lesquelles l'association reçoit réellement des factures.
 
 **Le type n'est pas une étiquette, c'est ce qui décide des champs.** Chaque
 entrée de `PIECE_TYPES` porte ce que le formulaire doit savoir d'elle : porte-
@@ -248,16 +260,18 @@ sur la mécanique `filtre_coche()` déjà utilisée pour `categorie`.
 
 **Depuis une pièce, manuellement** : la fiche d'une pièce non classée liste les
 écritures libres, triées par écart de montant puis par distance de date, sur le
-modèle de `fonds_ecritures_rapprochables()`.
+modèle de `fonds_ecritures_rapprochables()`. Une pièce en devise dont
+l'équivalent CHF n'est pas encore connu n'a rien à comparer : seule la date
+départage, et le sens vient du signe du montant d'origine.
 
-⚠️ **La fenêtre symétrique — depuis une écriture, choisir une pièce existante —
-n'a jamais été construite**, et cette section a longtemps laissé croire le
-contraire. Depuis la colonne « Pièce » d'une écriture, on CRÉE une pièce que le
-rattachement suit (`pieces_menu_nouvelle_html()` avec l'`ecriture_id`) ; pour
-rattacher une pièce déjà déposée, on passe par sa fiche ou par les
-rapprochements proposés. Sa fonction de service, `pieces_rapprochables()`,
-est restée sans appelant jusqu'à sa suppression — si la fenêtre se fait un
-jour, elle est à réécrire, pas à retrouver.
+**Depuis une écriture** (colonne « Pièce » de ?p=compta_ecritures, écriture
+sans justificatif), deux déclencheurs : le **trombone** rattache une pièce déjà
+déposée et encore libre (`pieces_libres()` : sans écriture, pas réglée hors des
+comptes suivis), le **« + »** en crée une que le rattachement suit
+(`pieces_menu_nouvelle_html()` avec l'`ecriture_id`). Les deux menus sont rendus
+une fois par page dans un `<template>` ; pour le trombone, le script ne garde
+que les pièces du sens de l'écriture, les dix plus proches en montant puis en
+date, et chaque entrée poste sur `?p=piece_rapprocher`.
 
 **À l'import d'un relevé : on propose, on ne pose pas** (§ 11). Les
 correspondances — montant au centime, signe cohérent, date dans une fenêtre

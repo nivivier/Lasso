@@ -22,7 +22,16 @@ $v = function (string $cle, $defaut = '') use ($p, $champs, $ecrSource) {
 };
 $id      = (int) ($p['id'] ?? 0);
 $montant = (float) ($champs['montant'] ?? $p['montant'] ?? $ecrSource['montant'] ?? 0);
-$sens    = $montant > 0 ? 'recette' : 'depense';
+// En devise étrangère, le champ « Montant » porte le montant d'origine et
+// `montant` (l'équivalent CHF) passe dans son propre champ (lib/pieces.php,
+// PIECE_DEVISES).
+$devise   = valeur_autorisee($v('devise', 'CHF'), PIECE_DEVISES, 'CHF');
+$etranger = $devise !== 'CHF';
+$montantChf = $montant;
+if ($etranger) {
+    $montant = (float) ($champs['montant_devise'] ?? $p['montant_devise'] ?? 0);
+}
+$sens    = ($etranger ? $montant : $montantChf) > 0 ? 'recette' : 'depense';
 // Le type est la première question, et elle est déjà répondue : on arrive ici
 // par une entrée du menu « Nouvelle pièce » (pieces_menu_nouvelle_html()).
 // C'est lui qui décide des champs posés — d'où PIECE_TYPES présent tout au
@@ -181,6 +190,21 @@ $plusOuvert = $id > 0 || $err !== '';
             <span class="pct-input">
                 <input name="montant" type="text" inputmode="decimal" required
                        value="<?= $montant != 0.0 ? e(number_format(abs($montant), 2, '.', '')) : '' ?>">
+                <span class="pct-suffix pct-suffix-menu"><select name="devise" id="piece-devise" aria-label="Monnaie">
+                    <?php foreach (PIECE_DEVISES as $d): ?>
+                    <option<?= $d === $devise ? ' selected' : '' ?>><?= e($d) ?></option>
+                    <?php endforeach; ?>
+                </select></span>
+            </span>
+        </label>
+        <?php // L'équivalent en CHF d'une pièce en devise : facultatif, il se
+              // connaît souvent au paiement seulement, et l'écriture rapprochée
+              // le remplacera de toute façon (piece_rapprocher()). Caché en CHF ;
+              // sans JavaScript, il apparaît quand on rouvre la pièce. ?>
+        <label class="pf-montant" id="piece-chf"<?= $etranger ? '' : ' hidden' ?>><span>Équivalent CHF</span>
+            <span class="pct-input">
+                <input name="montant_chf" type="text" inputmode="decimal" placeholder="à préciser"
+                       value="<?= $etranger && $montantChf != 0.0 ? e(number_format(abs($montantChf), 2, '.', '')) : '' ?>">
                 <span class="pct-suffix">CHF</span>
             </span>
         </label>
@@ -307,6 +331,14 @@ $plusOuvert = $id > 0 || $err !== '';
       //
       // La table vient du PHP plutôt que d'être recopiée ici : un type ajouté
       // dans lib/pieces.php ne doit pas obliger à se souvenir de ce fichier. ?>
+<script nonce="<?= e(csp_nonce()) ?>">
+(() => {
+    const devise = document.getElementById('piece-devise');
+    const chf = document.getElementById('piece-chf');
+    if (!devise || !chf) return;
+    devise.addEventListener('change', () => { chf.hidden = devise.value === 'CHF'; });
+})();
+</script>
 <?php if ($typeModifiable): ?>
 <script nonce="<?= e(csp_nonce()) ?>">
 (() => {

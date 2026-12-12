@@ -1,7 +1,7 @@
 <?php
 /** @var array $tri */ /** @var array $comptes */ /** @var array $compteId */ /** @var array $annee */ /** @var array $annees */
 /** @var array $categorieFilter */ /** @var array $axeFilter */ /** @var array $sensFiltre */ /** @var array $ecritures */
-/** @var array $pieceFiltre */ /** @var bool $piecesOk */
+/** @var array $pieceFiltre */ /** @var bool $piecesOk */ /** @var array $piecesLibres */
 /** @var array $ventilationsParEcr */ /** @var array $feuilles */ /** @var array $axes */
 /** @var ?string $rules */ /** @var bool $openNew */
 /** @var ?int $bulkCount */ /** @var bool $okAnnule */ /** @var string $recherche */ /** @var bool $modeClient */
@@ -52,7 +52,7 @@ $anneeLabels = [];
 foreach ($annees as $a) { $anneeLabels[(int) $a] = (string) (int) $a; }
 $categorieLabels = ['a_lettrer' => '— À lettrer —', 'ignore' => '— Ne pas lettrer —'];
 foreach ($categoriesArbre as $c) {
-    $categorieLabels[(int) $c['id']] = str_repeat("\u{00A0}\u{00A0}", (int) $c['profondeur']) . $c['libelle'] . (!empty($c['a_enfants']) ? ' (et sous-catégories)' : '');
+    $categorieLabels[(int) $c['id']] = str_repeat("\u{00A0}\u{00A0}", (int) $c['profondeur']) . $c['libelle'];
 }
 // Même vocabulaire que les règles de lettrage (?p=compta_regles) : le signe
 // vient du relevé bancaire, où une entrée d'argent CRÉDITE le compte.
@@ -103,17 +103,45 @@ $catSearchField = function (string $name, ?int $selected, string $placeholder, b
       // de lecture est tirée : le balisage reste écrit une fois.
       // Hors de la boucle : un gabarit par page, pas un par ligne. ?>
 <?php if ($piecesOk && peut_ecrire('pieces')): ?>
-<?php // Le menu « Joindre une pièce », UNE fois pour toute la page : le script
-      // le clone dans la cellule cliquée et y remplace __ECRITURE__ par
-      // l'écriture visée (voir data-pieces-menu, assets/app.js). ?>
+<?php // Les deux menus de la colonne « Pièce », UNE fois pour toute la page :
+      // le script clone celui que désigne le déclencheur cliqué et y remplace
+      // __ECRITURE__ par l'écriture visée (data-pieces-menu, assets/app.js).
+      // « + » crée une pièce pour l'écriture ; le trombone en rattache une
+      // déjà déposée (pieces_libres()), chaque entrée postant sur
+      // ?p=piece_rapprocher — même geste que depuis la fiche de la pièce. ?>
 <template id="tpl-pieces-ecriture">
     <?= pieces_menu_nouvelle_html(
-        ['icone' => 'paperclip', 'libelle' => '', 'nu' => true,
+        ['icone' => 'plus', 'libelle' => '', 'nu' => true,
          'classe' => 'row-edit-btn piece-lier-btn',
-         'titre' => 'Joindre une pièce à cette écriture'],
+         'titre' => 'Créer une pièce pour cette écriture'],
         ['depuis' => 'compta_ecritures', 'params' => ['ecriture_id' => '__ECRITURE__']]
     ) ?>
 </template>
+<?php if ($piecesLibres): ?>
+<template id="tpl-pieces-lier">
+    <details class="menu-deroulant pieces-lier">
+        <summary class="row-edit-btn piece-lier-btn" title="Rattacher une pièce déjà déposée" aria-label="Rattacher une pièce déjà déposée"><?= icon('paperclip') ?></summary>
+        <div class="menu-deroulant-panneau">
+            <form method="post" action="?p=piece_rapprocher">
+                <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                <input type="hidden" name="retour" value="compta_ecritures">
+                <input type="hidden" name="ecriture_id" value="__ECRITURE__">
+                <?php foreach ($piecesLibres as $pl):
+                    $plEtranger = piece_devise_etrangere($pl);
+                    $plMontant = chf(abs((float) ($plEtranger ? $pl['montant_devise'] : $pl['montant']))) . ($plEtranger ? ' ' . $pl['devise'] : '');
+                    $plDate = (string) ($pl['date_payee'] ?: ($pl['date_echeance'] ?: $pl['date_piece'])); ?>
+                <button type="submit" name="piece_id" value="<?= (int) $pl['id'] ?>"
+                        data-montant="<?= e((string) (float) $pl['montant']) ?>" data-negatif="<?= piece_sens_negatif($pl) ? 1 : 0 ?>" data-date="<?= e($plDate) ?>"
+                        title="<?= e(trim(($pl['tiers'] !== '' ? $pl['tiers'] . ' — ' : '') . ($plDate !== '' ? date('d.m.Y', strtotime($plDate)) : ''), ' —')) ?>">
+                    <?= icon(PIECE_TYPES[$pl['type']]['icone'] ?? 'file-text') ?><span><?= e((string) $pl['libelle']) ?> · <?= e($plMontant) ?></span>
+                </button>
+                <?php endforeach; ?>
+            </form>
+            <p class="pieces-lier-vide muted small" hidden>Aucune pièce libre de ce sens.</p>
+        </div>
+    </details>
+</template>
+<?php endif; ?>
 <?php endif; ?>
 <?php if (peut_ecrire('compta')): ?>
 <template id="tpl-cat-disp">
@@ -517,7 +545,7 @@ $catSearchField = function (string $name, ?int $selected, string $placeholder, b
                     <button type="button" class="row-edit-btn" title="Modifier" aria-label="Modifier cette écriture"><?= icon('pencil') ?></button>
                 </div>
                 <?php else: ?>
-                <button type="button" class="badge cat-ajouter-btn" title="Lettrer cette écriture" aria-label="Lettrer cette écriture">+</button>
+                <button type="button" class="row-edit-btn cat-ajouter-btn" title="Lettrer cette écriture" aria-label="Lettrer cette écriture"><?= icon('plus') ?></button>
                 <?php endif; ?>
             </td>
             <?php if ($axes):
@@ -555,17 +583,23 @@ $catSearchField = function (string $name, ?int $selected, string $placeholder, b
             <td class="carte-garde col-piece piece-cell">
                 <?php if ($etatPiece === 'manquante'): ?>
                     <?php if (peut_ecrire('pieces')): ?>
-                        <?php // Un LIEN par ligne, et non le menu des cinq types : ce
-                              // menu pesait 1,5 Ko par écriture, soit 40 % de la
-                              // page, pour un seul ouvert à la fois. Le script le
-                              // substitue au lien au clic, depuis le gabarit unique
-                              // posé sous le tableau (tpl-pieces-ecriture). Sans
-                              // script, le lien ouvre le formulaire en type
-                              // « Autre », le seul dont le sens se choisit : la
-                              // pièce se dépose quand même. ?>
-                        <a class="row-edit-btn piece-lier-btn" data-pieces-menu
+                        <?php // Des LIENS par ligne, et non les menus : celui des cinq
+                              // types pesait 1,5 Ko par écriture, soit 40 % de la
+                              // page, pour un seul ouvert à la fois. Le script
+                              // substitue le menu au lien au clic, depuis les
+                              // gabarits posés sous le tableau. Sans script, le
+                              // trombone ouvre la liste des pièces et le « + » le
+                              // formulaire en type « Autre », le seul dont le sens
+                              // se choisit : la pièce se dépose quand même. ?>
+                        <?php if ($piecesLibres): ?>
+                        <a class="row-edit-btn piece-lier-btn" data-pieces-menu="tpl-pieces-lier" data-ecriture="<?= (int) $ecr['id'] ?>"
+                           data-montant="<?= e((string) (float) $ecr['montant']) ?>" data-date="<?= e((string) $ecr['date_op']) ?>"
+                           href="?p=pieces&amp;depuis=compta"
+                           title="Rattacher une pièce déjà déposée" aria-label="Rattacher une pièce déjà déposée"><?= icon('paperclip') ?></a>
+                        <?php endif; ?>
+                        <a class="row-edit-btn piece-lier-btn" data-pieces-menu="tpl-pieces-ecriture" data-ecriture="<?= (int) $ecr['id'] ?>"
                            href="?p=piece_form&amp;type=autre&amp;depuis=compta_ecritures&amp;ecriture_id=<?= (int) $ecr['id'] ?>"
-                           title="Joindre une pièce à cette écriture" aria-label="Joindre une pièce à cette écriture"><?= icon('paperclip') ?></a>
+                           title="Créer une pièce pour cette écriture" aria-label="Créer une pièce pour cette écriture"><?= icon('plus') ?></a>
                     <?php endif; ?>
                 <?php else: ?>
                     <?php

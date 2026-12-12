@@ -293,7 +293,7 @@ $dashTitre = function (string $groupe, string $titre): string {
                         data-href="?p=piece&id=<?= (int) $pc['id'] ?>&depuis=dashboard">
                         <?= $dashIdent((string) $pc['libelle'],
                             $pc['date_echeance'] !== '' ? 'échéance ' . e(date('d.m.Y', strtotime((string) $pc['date_echeance']))) : 'sans échéance') ?>
-                        <td class="num strong"><?= chf(abs((float) $pc['montant'])) ?></td>
+                        <td class="num strong"><?= piece_montant_html($pc, true) ?></td>
                     </tr>
                 <?php endforeach; ?>
                 <?php // lien_liste_filtree() et pas une URL écrite à la main : les

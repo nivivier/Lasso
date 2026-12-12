@@ -663,6 +663,12 @@ unique est cloné au clic, l'identifiant de l'écriture substitué à
 `__ECRITURE__`. Cloner plutôt que déplacer, cette fois : le menu n'a pas
 d'écouteur à conserver, et deux lignes peuvent l'avoir ouvert l'une après
 l'autre. Mesuré sur la base de démonstration : 1 050 161 → 829 961 octets.
+Depuis, la cellule porte DEUX liens, chacun nommant son gabarit
+(`data-pieces-menu="tpl-pieces-lier"` pour le trombone, qui rattache une pièce
+libre ; `"tpl-pieces-ecriture"` pour le « + », qui en crée une), et
+l'écriture voyage dans `data-ecriture`. La liste des pièces libres est rendue
+une fois pour la page et triée côté client pour la ligne cliquée : la calculer
+ligne par ligne aurait refait le poids qu'on venait de retirer.
 ⚠️ L'écouteur est déclaré **après** celui de `LASSO_MENUS`, qui ferme tout menu
 ouvert hors duquel on a cliqué : dans l'autre ordre, il refermerait aussitôt le
 menu qu'on vient de poser.

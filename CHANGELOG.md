@@ -9,6 +9,39 @@ puis sont promues sur le canal **stable** en figeant une version.
 
 ## [Non publié]
 
+### Ajouté
+- **Pièces comptables en monnaie étrangère** : une pièce se saisit en CHF, EUR,
+  USD, CAD ou GBP. Pour une devise, l'équivalent en CHF est facultatif (« à
+  préciser »), peut être saisi en marquant la pièce payée (« Payé en CHF »), et
+  prend toujours le montant de l'écriture bancaire au rapprochement. Les listes,
+  la fiche, le tableau de bord et l'archive annuelle (colonnes « Devise » et
+  « Montant devise ») montrent le montant d'origine et son équivalent.
+- **Rattacher une pièce depuis la liste des écritures** : dans la colonne
+  « Pièce », le trombone ouvre désormais la liste des pièces pas encore
+  rattachées (du même sens, les plus proches en montant puis en date) et en
+  rattache une d'un clic ; la création d'une nouvelle pièce passe sur une icône
+  « + ».
+- **Filtre sur la colonne « Axes » des fiches de salaire** (dont « Sans axe »).
+
+### Modifié
+- **Filtre « Catégorie » des écritures** : la mention « (et sous-catégories) »
+  ne s'ajoute plus aux catégories parentes, qui rendait le menu illisible.
+- **Boutons de ligne des écritures** : le trombone et le « + » de la colonne
+  « Pièce », et le « + » de la colonne « Catégorie », ont la même ombre et le
+  même survol que le crayon et le « + » de la colonne « Axe ». Comme eux, ils
+  n'apparaissent qu'au survol de leur cellule.
+
+### Corrigé
+- **Base de démonstration** : les pièces de dépense y étaient enregistrées en
+  positif, donc lues comme des recettes, et des quittances étaient rapprochées
+  de débits. Les montants suivent désormais le sens de la pièce, et chaque
+  pièce se rapproche d'une écriture de son sens.
+- **Écritures filtrées par sens** : le filtre crédit/débit et la direction du
+  tri partageaient le paramètre d'URL `sens`. Chaque page filtrée inscrivait un
+  avertissement « Array to string conversion » au journal d'erreurs, et cliquer
+  un en-tête de tri faisait perdre le filtre. La direction du tri s'appelle
+  désormais `ordre`, et un filtre mémorisé n'accepte plus qu'une valeur simple.
+
 ## [3.4.2] — 2026-11-14
 
 ### Modifié

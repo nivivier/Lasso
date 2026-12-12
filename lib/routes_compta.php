@@ -1013,6 +1013,7 @@ function route_compta_ecritures(): void
         'sensFiltre'         => $sensFiltre,
         'pieceFiltre'        => $pieceFiltre,
         'piecesOk'           => $piecesOk,
+        'piecesLibres'       => $piecesOk && peut_ecrire('pieces') ? pieces_libres() : [],
         'ecritures'          => $ecritures,
         'ventilationsParEcr' => $ventilationsParEcr,
         'feuilles'           => $feuilles,

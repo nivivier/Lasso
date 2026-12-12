@@ -1883,6 +1883,11 @@ tablette et s'empilent sur téléphone, sans qu'aucun point de rupture ne soit
   `.champ-court` (moitié de la largeur, plancher à 155 px) pour une date. Sur une
   carte dont les boutons flottent en superposition (`.card-actions-overlay`),
   c'est aussi ce qui les empêche de se poser sur le champ.
+- **Un montant porte son unité en suffixe** (`.pct-input` + `.pct-suffix`) ;
+  quand l'unité se choisit (la monnaie d'une pièce), le suffixe devient un
+  menu sans cadre (`.pct-suffix-menu`), et un champ qui n'a de sens que pour
+  certaines valeurs (« Équivalent CHF ») est `hidden` dans le balisage, levé
+  par le script au changement — sans JavaScript, il apparaît à la réouverture.
 
 ## 11. Messages
 

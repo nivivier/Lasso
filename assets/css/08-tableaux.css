@@ -391,13 +391,11 @@
    lignes, il pesait autant que de vraies valeurs. Le pointillé emprunte la même
    convention que les statuts « inactif » et « ne pas contacter » de la liste,
    où il dit déjà « pas tout à fait là ».
-   ⚠️ Les trois usages partagent ce dessin parce qu'ils sont LE MÊME GESTE —
-   ajouter une étiquette, rattacher une campagne, lettrer une écriture : la
-   cellule est vide, on clique, un sélecteur s'ouvre. La colonne Catégorie de
-   ?p=compta_ecritures y est venue en dernier ; elle montrait jusque-là un champ
-   de la largeur de la colonne, qui attirait l'œil autant que les catégories
-   déjà posées à côté. */
-.badge:is(.tag-ajouter-btn, .campagne-ajouter-btn, .cat-ajouter-btn) {
+   ⚠️ Les deux usages partagent ce dessin parce qu'ils sont LE MÊME GESTE —
+   ajouter une étiquette, rattacher une campagne. Le « + » de la colonne
+   Catégorie de ?p=compta_ecritures l'a quitté pour le .row-edit-btn de ses
+   voisins (Axe, Pièce). */
+.badge:is(.tag-ajouter-btn, .campagne-ajouter-btn) {
     cursor: pointer; margin-left: 6px;
     background: none; color: var(--muted);
     /* Gras : sans fond, un « + » maigre au bout d'une file d'étiquettes pleines
@@ -409,7 +407,7 @@
        garde exactement la hauteur des étiquettes à côté de lui. */
     padding: 1px 8px;
 }
-.badge:is(.tag-ajouter-btn, .campagne-ajouter-btn, .cat-ajouter-btn):hover {
+.badge:is(.tag-ajouter-btn, .campagne-ajouter-btn):hover {
     background: none; color: var(--highlight-d); border-color: var(--highlight);
 }
 .badge.ok-badge { background: var(--teal-tint); color: var(--teal-d); margin-left: 0; }

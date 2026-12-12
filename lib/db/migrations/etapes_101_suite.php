@@ -311,3 +311,19 @@ function migration_109(PDO $pdo): void
     ");
     $pdo->exec('CREATE INDEX IF NOT EXISTS idx_codes_secours_compte ON utilisateur_codes_secours(utilisateur_id)');
 }
+
+// Pièces en monnaie étrangère (lib/pieces.php, PIECE_DEVISES). `montant` reste
+// l'équivalent en CHF — c'est lui que lisent rapprochements et tableau de bord ;
+// la devise et le montant d'origine s'y ajoutent. Pour une pièce en CHF,
+// montant_devise vaut 0 ; pour une autre, un montant à 0 veut dire « CHF pas
+// encore connu ». Signé comme montant.
+function migration_110(PDO $pdo): void
+{
+    $cols = array_column($pdo->query('PRAGMA table_info(pieces)')->fetchAll(), 'name');
+    if (!in_array('devise', $cols, true)) {
+        $pdo->exec("ALTER TABLE pieces ADD COLUMN devise TEXT NOT NULL DEFAULT 'CHF'");
+    }
+    if (!in_array('montant_devise', $cols, true)) {
+        $pdo->exec('ALTER TABLE pieces ADD COLUMN montant_devise REAL NOT NULL DEFAULT 0');
+    }
+}
